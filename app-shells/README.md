@@ -14,7 +14,7 @@ Or copy this folder into your agent's skills directory (for Claude Code `~/.clau
 
 Then ask for something like:
 
-> Build the app shell for our project tool: Home, Inbox, Projects, Docs, Settings. Collapsible sidebar, breadcrumbs, a details panel for the selected project, and it has to work on phones.
+> Build the app shell. Collapsible sidebar with a workspace switcher and search, breadcrumbs, a details panel for the selected item, and it has to work on phones. Use the areas this product already has.
 
 ## What is inside
 

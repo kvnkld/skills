@@ -14,7 +14,7 @@ The shell is only right when what sits inside it lines up with it. This file cov
 
 ## Lists and tables in the shell
 
-- Tables and lists start and end on the page padding; they never touch the content frame's edge, and their hover background stays within the content width. The column header and every row keep at least 8px of the content surface on every side, in every archetype, the inspector included. A header or a selected row that sits on the frame edge is a fail.
+- Tables and lists start and end on the page padding; they never touch the content frame's edge, and their hover background stays within the content width. The column header and every row keep at least 8px of the content surface on every side, in every archetype, the inspector included. A header or a selected row that sits on the frame edge is a fail. The fill is the row itself. The row stays inside the list padding, so hover, pressed and selected never cover that inset and never touch the frame. A row that overflows its list (a flex item with `min-width: auto`) paints its fill through the padding. Set `min-width: 0` and let the columns shrink.
 - Row hover is one fill step, the same grey as the shell's hover. No press scale on rows.
 - Sticky table headers stick to the top of the content scroll container, under the shell header, with a hairline that matches the line token.
 - No bottom line on the last row of a plain list. In a grouped, ruled list (group header, then rows separated by hairlines) the line under the group header and the line under the last row belong to the rows.

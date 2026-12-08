@@ -56,6 +56,7 @@ body {
   grid-template-columns: var(--cols, minmax(0, 1fr) auto);
   align-items: center;
   gap: 12px;
+  min-width: 0;
   padding: 0 12px;
 }
 .pg-head {
@@ -393,6 +394,9 @@ body {
 }
 .pg-section {
   margin-top: 28px;
+  /* The hover and selected fill is the row. 8px of the section stays
+     outside that fill, on both sides, the same inset as a full-width list. */
+  padding: 0 8px;
 }
 .pg-section-title {
   display: flex;

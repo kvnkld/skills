@@ -1888,7 +1888,7 @@
   color: var(--shell-ink-muted);
 }
 .shl-dialog-list {
-  padding: 4px 0 4px 4px;
+  padding: 4px;
 }
 .shl-dialog-group {
   padding: 6px 8px 4px;
