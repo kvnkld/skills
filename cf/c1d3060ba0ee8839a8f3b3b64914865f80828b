@@ -1,0 +1,117 @@
+README.md
+  s_0f9d0d3bd0218a::t_bf0aebcd80a4e0 1-9
+app-shells/.gitignore
+  s_a88cf0cabd3841::t_a1dc92c8ed5d4d 1-3
+app-shells/LICENSE
+  s_a88cf0cabd3841::t_994176dd21399c 1-21
+app-shells/README.md
+  s_c8fd3fcba92f59::t_32aa300b0b3686 1-44
+app-shells/SKILL.md
+  s_dd101ff155cc98::t_43404253949f6a 1-143
+app-shells/kit/index.html
+  s_dd101ff155cc98::t_5a97a24a2eda82 1-1944
+app-shells/kit/shell.css
+  s_8fdf04eec32853::t_5404553e7b56df 1-2234
+app-shells/kit/shell.js
+  s_c8fd3fcba92f59::t_b56a4c5e5e05e0 1-1297
+app-shells/package.json
+  s_a88cf0cabd3841::t_21f99745d8dddc 1-16
+app-shells/references/access.md
+  s_a88cf0cabd3841::t_3cdb7bfe531e1e 1-44
+app-shells/references/archetypes.md
+  s_dd101ff155cc98::t_7456452722db45 1-110
+app-shells/references/collapse.md
+  s_8fdf04eec32853::t_223baaa334c857 1-57
+app-shells/references/geometry.md
+  s_dd101ff155cc98::t_53b7e64d8e9218 1-110
+app-shells/references/motion.md
+  s_7ae63becf8be36::t_43c55ca546345d 1-56
+app-shells/references/navigation.md
+  s_8fdf04eec32853::t_d999bc819ad1ca 1-81
+app-shells/references/panels.md
+  s_7ae63becf8be36::t_7c39dedc0416c8 1-49
+app-shells/references/porting.md
+  s_a88cf0cabd3841::t_307e3a55f596c4 1-70
+app-shells/references/tokens.md
+  s_7ae63becf8be36::t_d78c27195d1f4a 1-76
+app-shells/references/variant-lab.md
+  s_7ae63becf8be36::t_f6c0c293370de9 1-25
+app-shells/references/verify.md
+  s_c8fd3fcba92f59::t_e69c4d07910f65 1-90
+app-shells/scripts/README.md
+  s_c8fd3fcba92f59::t_bf347fa18a1a63 1-154
+app-shells/scripts/audit.mjs
+  s_c8fd3fcba92f59::t_a7e10bca8a332b 1-1606
+app-shells/scripts/fixtures/broken.html
+  s_dd101ff155cc98::t_d4cfd700d0e2bd 1-276
+app-shells/scripts/fixtures/clean.html
+  s_dd101ff155cc98::t_f3706d3d533106 1-278
+app-shells/scripts/selftest.mjs
+  s_c8fd3fcba92f59::t_97463f88ff078d 1-66
+app-shells/references/content.md
+  s_0ee50d55b517ea::t_7c9f2c9f336278 1-47
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "cfc1d3060ba0ee8839a8f3b3b64914865f80828b",
+  "prompts": {},
+  "sessions": {
+    "s_0ee50d55b517ea": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "agent-df6de060-2259-4c4d-b583-45480db49176",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    },
+    "s_0f9d0d3bd0218a": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "de82ecb9-4358-4557-8958-db3c0eed6a76",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "unknown"
+    },
+    "s_7ae63becf8be36": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "4aa71875-853c-4807-b4ce-e10062583eb0",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "unknown"
+    },
+    "s_8fdf04eec32853": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "2cd89232-8a82-4f00-9849-4f48d9ffd695",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    },
+    "s_a88cf0cabd3841": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1ceb53e7-0ce2-4e77-a17d-72f91c3707a2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "unknown"
+    },
+    "s_c8fd3fcba92f59": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "fa9bcc7b-7bad-40ac-a40f-473d58c9118a",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "unknown"
+    },
+    "s_dd101ff155cc98": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "306f2aba-45c6-4aab-9d67-689bebaa0cce",
+        "model": "unknown"
+      },
+      "human_author": "unknown"
+    }
+  }
+}
