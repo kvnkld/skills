@@ -1,0 +1,26 @@
+app-shells/kit/index.html
+  s_0ee50d55b517ea::t_9fd0f918403cc8 59
+  s_0ee50d55b517ea::t_d939f27811db3f 397-399
+app-shells/kit/shell.css
+  s_0ee50d55b517ea::t_527091859de4f6 1891
+app-shells/references/content.md
+  s_0ee50d55b517ea::t_4a14a73b3e9adf 17
+app-shells/README.md
+  s_0ee50d55b517ea::t_705a4cc707f138 17
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "6e7279c2c86ccafbfe892bebabf2b067f8e27298",
+  "prompts": {},
+  "sessions": {
+    "s_0ee50d55b517ea": {
+      "agent_id": {
+        "tool": "cursor",
+        "id": "agent-df6de060-2259-4c4d-b583-45480db49176",
+        "model": "unknown"
+      },
+      "human_author": "Kevin <hi@kevn.co>"
+    }
+  }
+}
