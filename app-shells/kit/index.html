@@ -1,0 +1,1944 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>App shell kit</title>
+<meta name="description" content="Reference app shell: sidebar, rail, header, panels, settings navigation and tab bar in eight archetypes.">
+<link rel="icon" href="data:,">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400..600&display=swap">
+<link rel="stylesheet" href="shell.css">
+<style>
+/* Demo page only: content inside the shell and the variant dock.
+   Everything reads shell tokens, so archetypes and themes apply. */
+html,
+body {
+  height: 100%;
+  margin: 0;
+  background: #f9f9f9;
+}
+body {
+  overflow: hidden;
+}
+.sprite {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+}
+
+/* Content scroller: symmetric gutters keep centred columns centred. */
+.shl-body > .pg-scroll {
+  container: pg / inline-size;
+  scrollbar-gutter: stable both-edges;
+}
+
+/* Lists ---------------------------------------------------------------- */
+.pg-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px 8px calc(24px + var(--shell-content-clearance));
+}
+.pg-cols {
+  --cols: minmax(0, 2.4fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 76px 84px;
+  --cols-sm: minmax(0, 1.4fr) minmax(0, 0fr) minmax(0, 1.1fr) 0px 80px;
+}
+.pg-cols-task {
+  --cols: minmax(0, 2.6fr) minmax(0, 1.3fr) minmax(0, 1.1fr) 84px;
+  --cols-sm: minmax(0, 1.4fr) minmax(0, 0fr) minmax(0, 1.1fr) 64px;
+}
+.pg-head,
+.pg-row {
+  display: grid;
+  grid-template-columns: var(--cols, minmax(0, 1fr) auto);
+  align-items: center;
+  gap: 12px;
+  padding: 0 12px;
+}
+.pg-head {
+  height: 30px;
+  color: var(--shell-ink-muted);
+  font-size: 12px;
+  font-weight: var(--shell-weight-medium);
+}
+.pg-row {
+  height: 40px;
+  border-radius: var(--shell-radius);
+  color: var(--shell-ink);
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pg-row:hover {
+    background: var(--shell-surface-hover);
+  }
+}
+.pg-row:active,
+.pg-row[aria-selected="true"] {
+  background: var(--shell-surface-2);
+}
+.pg-row:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--shell-focus) 55%, transparent);
+}
+.pg-row--tall {
+  height: 52px;
+}
+.pg-end {
+  text-align: right;
+}
+.pg-name {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  font-weight: var(--shell-weight-medium);
+}
+.pg-name > span,
+.pg-trunc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-name > svg,
+.pg-status > svg,
+.pg-glyph {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--shell-ink-muted);
+}
+.pg-muted {
+  color: var(--shell-ink-muted);
+}
+.pg-soft {
+  color: var(--shell-ink-soft);
+}
+.pg-num {
+  font-variant-numeric: tabular-nums;
+}
+.pg-time {
+  color: var(--shell-ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  white-space: nowrap;
+}
+.pg-status,
+.pg-person {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  color: var(--shell-ink-soft);
+  white-space: nowrap;
+}
+.pg-person > span:last-child,
+.pg-status > span:last-child {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pg-av {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--shell-surface-3);
+  color: var(--shell-ink-soft);
+  /* Cap heights on whole pixels: 6px in 20, 8px in 28. */
+  font-size: 8.25px;
+  font-weight: var(--shell-weight-strong);
+}
+.pg-av--lg {
+  width: 28px;
+  height: 28px;
+  font-size: 11px;
+}
+.pg-av {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+@supports not (text-box: trim-both cap alphabetic) {
+  .pg-av {
+    padding-top: 0.08em;
+  }
+}
+/* Column priority. Tables keep every track at every width; a dropped
+   column's track goes to 0 and its cells fade, so the remaining columns
+   slide into place instead of jumping. Gaps are cell padding, so a 0 track
+   leaves no gap behind. --cols-sm has the same number of tracks as --cols,
+   with matching units per track, so grid-template-columns interpolates.
+   First paint and keyboard actions are instant (the shell's guards). */
+.pg-drop {
+  column-gap: 0;
+  transition: grid-template-columns var(--shell-dur-collapse) var(--shell-ease-out),
+    background-color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+.pg-drop > * + * {
+  padding-left: 12px;
+}
+.pg-drop > .pg-hide-sm {
+  overflow: hidden;
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out), visibility 0s;
+}
+@container pg (width < 640px) {
+  .pg-drop {
+    grid-template-columns: var(--cols-sm, var(--cols));
+  }
+  .pg-drop > .pg-hide-sm {
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity 120ms var(--shell-ease-out), visibility 0s linear 120ms;
+  }
+  :not(.pg-drop) > .pg-hide-sm {
+    display: none !important;
+  }
+}
+
+/* Grouped, ruled list. Every row draws the hairline on its top edge and
+   the last row of a group also on its bottom edge, so the line under a
+   group header belongs to the first row. Hover, press, selection and focus
+   fade both hairlines that touch the row: the fill replaces them, and no
+   line ever cuts through or sits on the edge of a fill. */
+.pg-grp {
+  display: flex;
+  flex-direction: column;
+}
+.pg-grp + .pg-grp {
+  margin-top: 16px;
+}
+.pg-grp-head {
+  display: flex;
+  align-items: center;
+  gap: 10px; /* same icon-to-text gap as .pg-name, so labels line up */
+  height: 32px;
+  padding: 0 12px;
+  color: var(--shell-ink);
+  font-size: 12.5px;
+  font-weight: var(--shell-weight-medium);
+}
+.pg-grp-head svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--shell-ink-muted);
+}
+.pg-grp-count {
+  color: var(--shell-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+.pg-grp > .pg-row {
+  position: relative;
+}
+.pg-grp > .pg-row::before,
+.pg-grp > .pg-row:last-child::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: var(--shell-line-w) solid var(--shell-line);
+  pointer-events: none;
+  transition: opacity var(--shell-dur-hover) var(--shell-ease);
+}
+.pg-grp > .pg-row::before {
+  top: 0;
+}
+.pg-grp > .pg-row:last-child::after {
+  bottom: 0;
+}
+@media (hover: hover) and (pointer: fine) {
+  .pg-grp > .pg-row:hover::before,
+  .pg-grp > .pg-row:hover::after,
+  .pg-grp > .pg-row:hover + .pg-row::before {
+    opacity: 0;
+  }
+}
+.pg-grp > .pg-row:is(:active, :focus-visible, [aria-selected="true"])::before,
+.pg-grp > .pg-row:is(:active, :focus-visible, [aria-selected="true"])::after,
+.pg-grp > .pg-row:is(:active, :focus-visible, [aria-selected="true"]) + .pg-row::before {
+  opacity: 0;
+}
+
+/* Inbox */
+.pg-msg {
+  grid-template-columns: 28px minmax(0, 1fr) auto;
+  height: 56px;
+}
+.pg-msg-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.35;
+}
+.pg-msg-text > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pg-msg-text > span:first-child {
+  color: var(--shell-ink-soft);
+}
+.pg-msg-text strong {
+  color: var(--shell-ink);
+  font-weight: var(--shell-weight-medium);
+}
+.pg-msg[data-unread] .pg-msg-text > span:first-child {
+  color: var(--shell-ink);
+}
+.pg-msg[data-unread] .pg-msg-text strong {
+  font-weight: var(--shell-weight-strong);
+}
+
+/* Toolbar controls ------------------------------------------------------- */
+.pg-grow {
+  flex: 1;
+}
+.pg-seg {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--shell-radius);
+  background: var(--shell-surface-2);
+}
+.pg-seg-thumb {
+  position: absolute;
+  top: 2px;
+  left: 0;
+  height: 24px;
+  border-radius: 6px;
+  background: var(--shell-surface);
+  box-shadow: var(--shell-shadow-card);
+  transition: transform 260ms var(--shell-ease), width 260ms var(--shell-ease);
+}
+.shl[data-theme="dark"] .pg-seg-thumb {
+  background: var(--shell-surface-3);
+}
+.pg-seg button {
+  position: relative;
+  z-index: 1;
+  height: 24px;
+  padding: 1px 10px 0;
+  border-radius: 6px;
+  color: var(--shell-ink-soft);
+  font-size: 12.5px;
+  font-weight: var(--shell-weight-medium);
+  white-space: nowrap;
+  transition: color var(--shell-dur-hover) var(--shell-ease), box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+.pg-seg button[aria-pressed="true"] {
+  color: var(--shell-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .pg-seg button:hover {
+    color: var(--shell-ink);
+  }
+}
+.pg-seg button:focus-visible {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--shell-focus) 55%, transparent);
+}
+.pg-seg .pg-count {
+  margin-left: 4px;
+  color: var(--shell-ink-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Pages ------------------------------------------------------------------ */
+.pg-page {
+  --pg-pad: var(--shell-page-pad);
+  width: 100%;
+  max-width: calc(var(--pg-max, 760px) + 2 * var(--pg-pad));
+  margin: 0 auto;
+  padding: 32px calc(var(--pg-pad) - var(--shell-scrollbar)) calc(48px + var(--shell-content-clearance));
+}
+@container pg (width < 640px) {
+  .pg-page {
+    --pg-pad: 16px;
+    padding-top: 20px;
+  }
+}
+.pg-page[data-width="narrow"] {
+  --pg-max: var(--shell-settings-narrow);
+}
+.pg-page[data-width="wide"] {
+  --pg-max: var(--shell-settings-wide);
+}
+.pg-page[data-width="list"] {
+  --pg-max: 100%;
+  max-width: none;
+}
+.pg-h1 {
+  color: var(--shell-ink);
+  font-size: 20px;
+  font-weight: var(--shell-weight-strong);
+  letter-spacing: -0.012em;
+  line-height: 1.25;
+}
+.pg-sub {
+  margin-top: 4px;
+  color: var(--shell-ink-muted);
+  font-size: 13.5px;
+}
+.pg-section {
+  margin-top: 28px;
+}
+.pg-section-title {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin: 0 12px 6px;
+  color: var(--shell-ink-muted);
+  font-size: 12px;
+  font-weight: var(--shell-weight-medium);
+}
+.pg-section .pg-list {
+  padding: 0;
+}
+.pg-prose {
+  max-width: 640px;
+  color: var(--shell-ink-soft);
+  font-size: 14px;
+  line-height: 1.6;
+}
+.pg-prose p + p {
+  margin-top: 12px;
+}
+.pg-props {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 16px 0 24px;
+}
+.pg-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 1px 8px 0;
+  border-radius: var(--shell-radius);
+  background: var(--shell-surface-2);
+  color: var(--shell-ink-soft);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+.pg-chip > svg {
+  width: 14px;
+  height: 14px;
+}
+.pg-checks {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 8px;
+}
+.pg-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 34px;
+  color: var(--shell-ink-soft);
+}
+.pg-check > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--shell-ink-muted);
+}
+.pg-check[data-done] {
+  color: var(--shell-ink-muted);
+}
+
+/* Stats and cards */
+.pg-stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-top: 24px;
+}
+@container pg (width < 640px) {
+  .pg-stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.pg-card {
+  border-radius: 12px;
+  background: var(--shell-surface);
+  box-shadow: var(--shell-shadow-card);
+}
+.pg-stat {
+  padding: 14px 16px 16px;
+}
+.pg-stat-label {
+  color: var(--shell-ink-muted);
+  font-size: 12.5px;
+}
+.pg-stat-value {
+  margin-top: 6px;
+  color: var(--shell-ink);
+  font-size: 28px;
+  font-weight: var(--shell-weight-strong);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.pg-stat-note {
+  margin-top: 6px;
+  color: var(--shell-ink-muted);
+  font-size: 12px;
+}
+
+/* Settings */
+.pg-settings {
+  display: grid;
+  grid-template-columns: 200px minmax(0, 1fr);
+  gap: 40px;
+}
+.pg-localnav {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin-top: 2px;
+}
+.pg-localnav .pg-row {
+  grid-template-columns: 16px minmax(0, 1fr);
+  gap: 8px;
+  height: 30px;
+  padding: 0 8px;
+  color: var(--shell-ink-soft);
+  font-size: var(--shell-text-nav);
+}
+.pg-localnav .pg-row[aria-current="page"] {
+  background: var(--shell-surface-2);
+  color: var(--shell-ink);
+  font-weight: var(--shell-weight-medium);
+}
+.pg-localnav .pg-row svg {
+  width: 16px;
+  height: 16px;
+}
+@container pg (width < 760px) {
+  .pg-settings {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .pg-localnav {
+    flex-direction: row;
+    overflow-x: auto;
+  }
+}
+.pg-group {
+  margin-top: 28px;
+}
+.pg-group-title {
+  margin: 0 0 8px;
+  color: var(--shell-ink);
+  font-size: 13.5px;
+  font-weight: var(--shell-weight-medium);
+}
+.pg-set-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-height: 60px;
+  padding: 12px 16px;
+}
+.pg-set-row + .pg-set-row::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  border-top: var(--shell-line-w) solid var(--shell-line);
+}
+.pg-set-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.pg-set-text > span:first-child {
+  color: var(--shell-ink);
+  font-weight: var(--shell-weight-medium);
+}
+.pg-set-text > span:last-child {
+  color: var(--shell-ink-muted);
+  font-size: 12.5px;
+}
+.pg-input {
+  width: min(260px, 45%);
+  height: 32px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--shell-radius);
+  background: var(--shell-surface);
+  box-shadow: var(--shell-shadow-card);
+  color: var(--shell-ink);
+  font: inherit;
+  transition: box-shadow var(--shell-dur-hover) var(--shell-ease), background-color var(--shell-dur-hover) var(--shell-ease);
+}
+.pg-input:hover {
+  background: var(--shell-field-hover);
+}
+.pg-input:focus-visible {
+  outline: none;
+  box-shadow: var(--shell-shadow-card), 0 0 0 1.5px color-mix(in srgb, var(--shell-focus) 55%, transparent);
+}
+.pg-switch {
+  position: relative;
+  flex: none;
+  width: 32px;
+  height: 20px;
+  border-radius: 999px;
+  background: var(--shell-surface-3);
+  box-shadow: inset 0 0 0 0.5px var(--shell-line);
+  transition: background-color 200ms var(--shell-ease), box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+.pg-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 999px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.06);
+  transition: transform 200ms var(--shell-ease);
+}
+.pg-switch[aria-checked="true"] {
+  background: var(--shell-accent);
+}
+.pg-switch[aria-checked="true"]::after {
+  transform: translateX(12px);
+}
+.shl[data-theme="dark"] .pg-switch[aria-checked="true"]::after {
+  background: #111111;
+}
+.pg-switch:focus-visible {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--shell-focus) 55%, transparent);
+}
+.pg-table .pg-row {
+  cursor: default;
+}
+
+/* Panel content. Line heights are whole pixels, so every row (and every
+   avatar in it) lands on the pixel grid and glyphs stay centred. */
+.shl-panel-body {
+  line-height: 18px;
+}
+.pd-title {
+  font-size: 16px;
+  font-weight: var(--shell-weight-strong);
+  letter-spacing: -0.01em;
+  line-height: 21px;
+}
+.pd-sub {
+  margin-top: 4px;
+  color: var(--shell-ink-muted);
+}
+.pd-kv {
+  display: grid;
+  grid-template-columns: 96px minmax(0, 1fr);
+  row-gap: 12px;
+  margin: 16px -9px 0 -16px;
+  padding: 16px 9px 0 16px;
+  border-top: var(--shell-line-w) solid var(--shell-line);
+}
+.pd-kv dt {
+  color: var(--shell-ink-muted);
+}
+.pd-kv dd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+  color: var(--shell-ink);
+}
+.pd-kv dd svg {
+  width: 14px;
+  height: 14px;
+  color: var(--shell-ink-muted);
+}
+.pd-section {
+  margin: 20px -9px 0 -16px;
+  padding: 16px 9px 0 16px;
+  border-top: var(--shell-line-w) solid var(--shell-line);
+}
+.pd-section h3 {
+  margin-bottom: 10px;
+  color: var(--shell-ink-muted);
+  font-size: 12px;
+  font-weight: var(--shell-weight-medium);
+  line-height: 16px;
+}
+.pd-text {
+  color: var(--shell-ink-soft);
+  line-height: 20px;
+}
+.pd-activity li {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 10px;
+  padding: 6px 0;
+  color: var(--shell-ink-soft);
+}
+.pd-activity strong {
+  color: var(--shell-ink);
+  font-weight: var(--shell-weight-medium);
+}
+.pd-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+/* Dock: floating archetype switcher (demo only) ------------------------- */
+.dock {
+  --dock-h: 40px;
+  position: fixed;
+  bottom: 40px;
+  left: 50%;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100vw - 24px);
+  padding: 4px;
+  border-radius: 14px;
+  background: rgba(30, 30, 30, 0.92);
+  color: #ffffff;
+  box-shadow: 0 0 0 0.5px rgba(255, 255, 255, 0.08), 0 8px 24px -6px rgba(0, 0, 0, 0.35), 0 2px 6px rgba(0, 0, 0, 0.12);
+  -webkit-backdrop-filter: blur(12px);
+  backdrop-filter: blur(12px);
+  font-family: "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-size: 12.5px;
+  font-weight: 500;
+  -webkit-font-smoothing: antialiased;
+  transform: translateX(-50%);
+}
+html[data-embed] .dock {
+  display: none;
+}
+:where(.dock) :where(button) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.dock svg {
+  width: 16px;
+  height: 16px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dock-tabs {
+  position: relative;
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+}
+.dock-ind {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 32px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.12);
+  pointer-events: none;
+}
+.dock[data-ready] .dock-ind {
+  transition: transform 260ms cubic-bezier(0.22, 1, 0.36, 1), width 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dock-tab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex: none;
+  align-items: center;
+  height: 32px;
+  padding: 1px 11px 0;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.55);
+  white-space: nowrap;
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dock-tab:hover,
+.dock-tab[aria-selected="true"] {
+  color: #ffffff;
+}
+.dock-tab:not([aria-selected="true"]):hover {
+  background: rgba(255, 255, 255, 0.06);
+}
+.dock-key {
+  font-variant-numeric: tabular-nums;
+}
+.dock-name {
+  display: inline-block;
+  max-width: 0;
+  overflow: hidden;
+  opacity: 0;
+  vertical-align: top;
+  transition: max-width 260ms cubic-bezier(0.22, 1, 0.36, 1), opacity 200ms cubic-bezier(0.22, 1, 0.36, 1), margin 260ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dock-tab[aria-selected="true"] .dock-name {
+  max-width: 120px;
+  margin-left: 6px;
+  opacity: 1;
+}
+.dock-sep {
+  flex: none;
+  width: 0.5px;
+  height: 20px;
+  margin: 0 4px;
+  background: rgba(255, 255, 255, 0.16);
+}
+.dock-btn {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+  color: rgba(255, 255, 255, 0.7);
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.dock-btn:hover {
+  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+}
+.dock-btn:active {
+  transform: scale(0.99);
+  background: rgba(255, 255, 255, 0.12);
+}
+.dock-btn[aria-pressed="true"] {
+  background: rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+}
+.dock-btn > svg {
+  grid-area: 1 / 1;
+}
+.dock .dock-moon,
+.dock-btn[aria-pressed="true"] .dock-sun {
+  display: none;
+}
+.dock-btn[aria-pressed="true"] .dock-moon {
+  display: block;
+}
+.dock-tab:focus-visible,
+.dock-btn:focus-visible {
+  outline: none;
+  box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.6);
+}
+/* Dock labels: same glass as the shell tooltip, shown above. */
+.dock [data-label]::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 50%;
+  padding: 5px 6px;
+  border-radius: 6px;
+  background: rgba(29, 29, 29, 0.85);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 500;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 4px);
+  transition: opacity 120ms cubic-bezier(0.22, 1, 0.36, 1), transform 120ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+.dock [data-label]:hover::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+  transition-delay: 400ms;
+}
+.dock-tab[aria-selected="true"]::after {
+  display: none;
+}
+@media (max-width: 559px) {
+  .dock {
+    bottom: calc(66px + env(safe-area-inset-bottom, 0px));
+  }
+  .dock-tab {
+    padding: 1px 8px 0;
+  }
+  .dock-tab[aria-selected="true"] .dock-name,
+  .dock [data-dock="theme"] {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dock *,
+  .dock *::after {
+    transition-duration: 0ms !important;
+  }
+}
+
+/* Panel section tabs (top navigation archetype only) */
+.shl[data-archetype="top-nav"] .shl-panel-body[data-tab="activity"] > :not(.pd-activity-section),
+.shl[data-archetype="top-nav"] .shl-panel-body:not([data-tab="activity"]) > .pd-activity-section {
+  display: none;
+}
+.shl[data-archetype="top-nav"] .shl-panel-body[data-tab="activity"] > .pd-activity-section {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+</style>
+</head>
+<body>
+<svg class="sprite" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false">
+<defs>
+<mask id="m-inbox" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M4.25 13.5h4.1l1.15 2h5l1.15-2h4.1" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></mask>
+<mask id="m-docs" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M9 13h6M9 16.5h3.5M13.25 3.75v3.5c0 .83.67 1.5 1.5 1.5h3.5" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></mask>
+<mask id="m-settings" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><circle cx="12" cy="12" r="2.6" fill="#000"/></mask>
+<mask id="m-building" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M8.5 8h3M8.5 11.5h3M8.5 15h3" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round"/></mask>
+<mask id="m-card" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M3 9.75h18M7 14.75h3" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round"/></mask>
+<mask id="m-status-done" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="m9 12.25 2 2 4-4.25" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></mask>
+<mask id="m-clock" maskUnits="userSpaceOnUse" x="0" y="0" width="24" height="24"><rect width="24" height="24" fill="#fff"/><path d="M12 8v4.25l2.75 1.75" stroke="#000" stroke-width="1.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/></mask>
+</defs>
+<symbol id="i-home" viewBox="0 0 24 24"><path d="M4.5 10.2 12 4.25l7.5 5.95v8.55c0 .69-.56 1.25-1.25 1.25H14.5v-5.25h-5V20H5.75c-.69 0-1.25-.56-1.25-1.25z"/></symbol>
+<symbol id="i-home-f" viewBox="0 0 24 24"><path fill="currentColor" d="M4.5 10.2 12 4.25l7.5 5.95v8.55c0 .69-.56 1.25-1.25 1.25H14.5v-5.25h-5V20H5.75c-.69 0-1.25-.56-1.25-1.25z"/></symbol>
+<symbol id="i-inbox" viewBox="0 0 24 24"><path d="M4.25 13.5 6.4 6.07A1.75 1.75 0 0 1 8.08 4.75h7.84c.78 0 1.46.51 1.68 1.26l2.15 7.49v4.75c0 .97-.78 1.75-1.75 1.75H6c-.97 0-1.75-.78-1.75-1.75z"/><path d="M4.25 13.5h4.1l1.15 2h5l1.15-2h4.1"/></symbol>
+<symbol id="i-inbox-f" viewBox="0 0 24 24"><g mask="url(#m-inbox)"><path fill="currentColor" d="M4.25 13.5 6.4 6.07A1.75 1.75 0 0 1 8.08 4.75h7.84c.78 0 1.46.51 1.68 1.26l2.15 7.49v4.75c0 .97-.78 1.75-1.75 1.75H6c-.97 0-1.75-.78-1.75-1.75z"/></g></symbol>
+<symbol id="i-projects" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.75"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1.75"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.75"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.75"/></symbol>
+<symbol id="i-projects-f" viewBox="0 0 24 24"><rect fill="currentColor" x="4" y="4" width="6.5" height="6.5" rx="1.75"/><rect fill="currentColor" x="13.5" y="4" width="6.5" height="6.5" rx="1.75"/><rect fill="currentColor" x="4" y="13.5" width="6.5" height="6.5" rx="1.75"/><rect fill="currentColor" x="13.5" y="13.5" width="6.5" height="6.5" rx="1.75"/></symbol>
+<symbol id="i-docs" viewBox="0 0 24 24"><path d="M13.25 3.75H7.5A1.75 1.75 0 0 0 5.75 5.5v13a1.75 1.75 0 0 0 1.75 1.75h9a1.75 1.75 0 0 0 1.75-1.75V8.75z"/><path d="M13.25 3.75v3.5c0 .83.67 1.5 1.5 1.5h3.5"/><path d="M9 13h6M9 16.5h3.5"/></symbol>
+<symbol id="i-docs-f" viewBox="0 0 24 24"><g mask="url(#m-docs)"><path fill="currentColor" d="M13.25 3.75H7.5A1.75 1.75 0 0 0 5.75 5.5v13a1.75 1.75 0 0 0 1.75 1.75h9a1.75 1.75 0 0 0 1.75-1.75V8.75z"/></g></symbol>
+<symbol id="i-reports" viewBox="0 0 24 24"><rect x="4.25" y="12" width="4" height="7.75" rx="1"/><rect x="10" y="4.25" width="4" height="15.5" rx="1"/><rect x="15.75" y="8.5" width="4" height="11.25" rx="1"/></symbol>
+<symbol id="i-reports-f" viewBox="0 0 24 24"><rect fill="currentColor" x="4.25" y="12" width="4" height="7.75" rx="1"/><rect fill="currentColor" x="10" y="4.25" width="4" height="15.5" rx="1"/><rect fill="currentColor" x="15.75" y="8.5" width="4" height="11.25" rx="1"/></symbol>
+<symbol id="i-settings" viewBox="0 0 24 24"><path d="M18.94 10.48L21.07 10.18L21.07 13.82L18.94 13.52L17.98 15.83L19.7 17.13L17.13 19.7L15.83 17.98L13.52 18.94L13.82 21.07L10.18 21.07L10.48 18.94L8.17 17.98L6.87 19.7L4.3 17.13L6.02 15.83L5.06 13.52L2.93 13.82L2.93 10.18L5.06 10.48L6.02 8.17L4.3 6.87L6.87 4.3L8.17 6.02L10.48 5.06L10.18 2.93L13.82 2.93L13.52 5.06L15.83 6.02L17.13 4.3L19.7 6.87L17.98 8.17Z"/><circle cx="12" cy="12" r="2.75"/></symbol>
+<symbol id="i-settings-f" viewBox="0 0 24 24"><g mask="url(#m-settings)"><path fill="currentColor" d="M18.94 10.48L21.07 10.18L21.07 13.82L18.94 13.52L17.98 15.83L19.7 17.13L17.13 19.7L15.83 17.98L13.52 18.94L13.82 21.07L10.18 21.07L10.48 18.94L8.17 17.98L6.87 19.7L4.3 17.13L6.02 15.83L5.06 13.52L2.93 13.82L2.93 10.18L5.06 10.48L6.02 8.17L4.3 6.87L6.87 4.3L8.17 6.02L10.48 5.06L10.18 2.93L13.82 2.93L13.52 5.06L15.83 6.02L17.13 4.3L19.7 6.87L17.98 8.17Z"/></g></symbol>
+<symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.25" r="3.5"/><path d="M5.25 19.5c.75-3.1 3.5-5.25 6.75-5.25s6 2.15 6.75 5.25"/></symbol>
+<symbol id="i-user-f" viewBox="0 0 24 24"><circle fill="currentColor" cx="12" cy="8.25" r="3.5"/><path fill="currentColor" d="M5.25 19.5c.75-3.1 3.5-5.25 6.75-5.25s6 2.15 6.75 5.25z"/></symbol>
+<symbol id="i-sliders" viewBox="0 0 24 24"><path d="M4 8h9.5M17.5 8H20M4 16h2.5M10.5 16H20"/><circle cx="15.5" cy="8" r="2"/><circle cx="8.5" cy="16" r="2"/></symbol>
+<symbol id="i-sliders-f" viewBox="0 0 24 24"><path d="M4 8h9.5M17.5 8H20M4 16h2.5M10.5 16H20"/><circle fill="currentColor" cx="15.5" cy="8" r="2"/><circle fill="currentColor" cx="8.5" cy="16" r="2"/></symbol>
+<symbol id="i-bell" viewBox="0 0 24 24"><path d="M6.25 16.25V11a5.75 5.75 0 0 1 11.5 0v5.25l1.5 2H4.75z"/><path d="M10 20.75h4"/></symbol>
+<symbol id="i-bell-f" viewBox="0 0 24 24"><path fill="currentColor" d="M6.25 16.25V11a5.75 5.75 0 0 1 11.5 0v5.25l1.5 2H4.75z"/><path d="M10 20.75h4"/></symbol>
+<symbol id="i-building" viewBox="0 0 24 24"><path d="M5.25 20V5.5c0-.69.56-1.25 1.25-1.25h7c.69 0 1.25.56 1.25 1.25V20"/><path d="M14.75 10h3c.69 0 1.25.56 1.25 1.25V20"/><path d="M3.5 20h17"/><path d="M8.5 8h3M8.5 11.5h3M8.5 15h3"/></symbol>
+<symbol id="i-building-f" viewBox="0 0 24 24"><g mask="url(#m-building)"><path fill="currentColor" d="M5.25 20V5.5c0-.69.56-1.25 1.25-1.25h7c.69 0 1.25.56 1.25 1.25V20z"/><path fill="currentColor" d="M14.75 10h3c.69 0 1.25.56 1.25 1.25V20h-4.25z"/></g><path d="M3.5 20h17"/></symbol>
+<symbol id="i-users" viewBox="0 0 24 24"><circle cx="9" cy="8.5" r="3.25"/><path d="M3.25 19c.6-2.9 2.9-4.75 5.75-4.75s5.15 1.85 5.75 4.75"/><path d="M15.25 5.5a3.25 3.25 0 0 1 0 6"/><path d="M17 14.5c2 .45 3.35 2.05 3.75 4.5"/></symbol>
+<symbol id="i-users-f" viewBox="0 0 24 24"><circle fill="currentColor" cx="9" cy="8.5" r="3.25"/><path fill="currentColor" d="M3.25 19c.6-2.9 2.9-4.75 5.75-4.75s5.15 1.85 5.75 4.75z"/><path d="M15.25 5.5a3.25 3.25 0 0 1 0 6"/><path d="M17 14.5c2 .45 3.35 2.05 3.75 4.5"/></symbol>
+<symbol id="i-card" viewBox="0 0 24 24"><rect x="3.25" y="5.25" width="17.5" height="13.5" rx="2"/><path d="M3.25 9.75h17.5M7 14.75h3"/></symbol>
+<symbol id="i-card-f" viewBox="0 0 24 24"><g mask="url(#m-card)"><rect fill="currentColor" x="3.25" y="5.25" width="17.5" height="13.5" rx="2"/></g></symbol>
+<symbol id="i-blocks" viewBox="0 0 24 24"><rect x="4" y="4" width="6.5" height="6.5" rx="1.75"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1.75"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.75"/><path d="M16.75 4v6.5M13.5 7.25H20"/></symbol>
+<symbol id="i-blocks-f" viewBox="0 0 24 24"><rect fill="currentColor" x="4" y="4" width="6.5" height="6.5" rx="1.75"/><rect fill="currentColor" x="4" y="13.5" width="6.5" height="6.5" rx="1.75"/><rect fill="currentColor" x="13.5" y="13.5" width="6.5" height="6.5" rx="1.75"/><path d="M16.75 4v6.5M13.5 7.25H20"/></symbol>
+<symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.75"/><path d="M12 8v4.25l2.75 1.75"/></symbol>
+<symbol id="i-clock-f" viewBox="0 0 24 24"><g mask="url(#m-clock)"><circle fill="currentColor" cx="12" cy="12" r="7.75"/></g></symbol>
+<symbol id="i-at" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.25"/><path d="M15.25 12v1.25a2.5 2.5 0 0 0 5 0V12a8.25 8.25 0 1 0-3.5 6.75"/></symbol>
+<symbol id="i-at-f" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.25"/><path d="M15.25 12v1.25a2.5 2.5 0 0 0 5 0V12a8.25 8.25 0 1 0-3.5 6.75"/></symbol>
+<symbol id="i-archive" viewBox="0 0 24 24"><rect x="3.75" y="4.75" width="16.5" height="4.5" rx="1.25"/><path d="M5.25 9.25v8.5c0 .83.67 1.5 1.5 1.5h10.5c.83 0 1.5-.67 1.5-1.5v-8.5"/><path d="M10 13h4"/></symbol>
+<symbol id="i-archive-f" viewBox="0 0 24 24"><rect x="3.75" y="4.75" width="16.5" height="4.5" rx="1.25"/><path d="M5.25 9.25v8.5c0 .83.67 1.5 1.5 1.5h10.5c.83 0 1.5-.67 1.5-1.5v-8.5"/><path d="M10 13h4"/></symbol>
+<symbol id="i-pin" viewBox="0 0 24 24"><path d="M9.25 4.25h5.5M10.25 4.25v5.25L7.5 13.25h9l-2.75-3.75V4.25M12 13.25v6.5"/></symbol>
+<symbol id="i-pin-f" viewBox="0 0 24 24"><path d="M9.25 4.25h5.5M10.25 4.25v5.25L7.5 13.25h9l-2.75-3.75V4.25M12 13.25v6.5"/></symbol>
+<symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.25"/><path d="m15.75 15.75 4 4"/></symbol>
+<symbol id="i-sidebar" viewBox="0 0 24 24"><rect x="3.75" y="4.75" width="16.5" height="14.5" rx="2.5"/><path d="M9.25 4.75v14.5"/></symbol>
+<symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.25"/><path d="M12 11.25v4.75M12 8.1v.05"/></symbol>
+<symbol id="i-menu" viewBox="0 0 24 24"><path d="M4.75 7.5h14.5M4.75 12h14.5M4.75 16.5h14.5"/></symbol>
+<symbol id="i-chevron-down" viewBox="0 0 24 24"><path d="m7.5 10 4.5 4.5 4.5-4.5"/></symbol>
+<symbol id="i-chevron-right" viewBox="0 0 24 24"><path d="m10 7.5 4.5 4.5-4.5 4.5"/></symbol>
+<symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="M14 7.5 9.5 12l4.5 4.5"/></symbol>
+<symbol id="i-chevron-up" viewBox="0 0 24 24"><path d="m7.5 14 4.5-4.5 4.5 4.5"/></symbol>
+<symbol id="i-chevrons" viewBox="0 0 24 24"><path d="M8.5 9.5 12 6l3.5 3.5M8.5 14.5 12 18l3.5-3.5"/></symbol>
+<symbol id="i-arrow-left" viewBox="0 0 24 24"><path d="M19 12H5.5M11 6.5 5.5 12l5.5 5.5"/></symbol>
+<symbol id="i-x" viewBox="0 0 24 24"><path d="m7 7 10 10M17 7 7 17"/></symbol>
+<symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5.5v13M5.5 12h13"/></symbol>
+<symbol id="i-filter" viewBox="0 0 24 24"><path d="M4.5 7h15M7.5 12h9M10.5 17h3"/></symbol>
+<symbol id="i-check" viewBox="0 0 24 24"><path d="m5.5 12.5 4 4 9-9"/></symbol>
+<symbol id="i-more" viewBox="0 0 24 24"><circle fill="currentColor" cx="6" cy="12" r=".6"/><circle fill="currentColor" cx="12" cy="12" r=".6"/><circle fill="currentColor" cx="18" cy="12" r=".6"/></symbol>
+<symbol id="i-status-todo" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.25"/></symbol>
+<symbol id="i-status-progress" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7.25"/><path fill="currentColor" stroke="none" d="M12 7.5a4.5 4.5 0 0 1 0 9z"/></symbol>
+<symbol id="i-status-done" viewBox="0 0 24 24"><g mask="url(#m-status-done)"><circle fill="currentColor" cx="12" cy="12" r="7.25"/></g></symbol>
+<symbol id="i-mark" viewBox="0 0 24 24"><path fill="currentColor" d="M12 5.5 17 17.5l-5-2.75-5 2.75z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.75"/><path d="M12 3.75v1.5M12 18.75v1.5M3.75 12h1.5M18.75 12h1.5M6.17 6.17l1.06 1.06M16.77 16.77l1.06 1.06M6.17 17.83l1.06-1.06M16.77 7.23l1.06-1.06"/></symbol>
+<symbol id="i-moon" viewBox="0 0 24 24"><path d="M19.25 14.1A7.75 7.75 0 0 1 9.9 4.75a7.75 7.75 0 1 0 9.35 9.35z"/></symbol>
+<symbol id="i-calendar" viewBox="0 0 24 24"><rect x="4" y="5.25" width="16" height="14.5" rx="2"/><path d="M4 10h16M8.5 3.5v3.5M15.5 3.5v3.5"/></symbol>
+<symbol id="i-flag" viewBox="0 0 24 24"><path d="M5.75 20.25V4.75M5.75 5.25h11.5l-2.25 4 2.25 4H5.75"/></symbol>
+<symbol id="i-arrow-up-right" viewBox="0 0 24 24"><path d="M8 16 16 8M9.5 8H16v6.5"/></symbol>
+</svg>
+
+<div class="shl" id="app" data-shell="root" data-page data-archetype="classic" data-theme="light">
+  <script>
+    /* Pre-paint: restore state before the first frame so nothing animates
+       on load. Query params win over the stored sidebar state. */
+    (function () {
+      var r = document.currentScript.parentElement;
+      var q = new URLSearchParams(location.search);
+      var list = ["classic", "inset", "rail", "two-tier", "top-nav", "inspector", "settings", "mobile"];
+      var a = q.get("archetype");
+      if (list.indexOf(a) < 0) a = "classic";
+      r.dataset.archetype = a;
+      r.dataset.theme = q.get("theme") === "dark" ? "dark" : "light";
+      var stored = null;
+      try { stored = localStorage.getItem("shell:collapsed"); } catch (e) {}
+      var c = q.get("collapsed");
+      var collapsed = c !== null ? c === "1" : a === "rail" ? true : stored === "1";
+      if (collapsed) r.setAttribute("data-collapsed", "");
+      var p = q.get("panel");
+      if (p === "1" || (a === "inspector" && p !== "0")) r.setAttribute("data-panel", "");
+      if (q.get("nav") === "settings" || (a === "settings" && q.get("nav") !== "app")) r.dataset.nav = "settings";
+      if (q.get("chrome") === "minimal") r.dataset.chrome = "minimal";
+      try {
+        var w = localStorage.getItem("shell:inspector-w");
+        if (w) r.style.setProperty("--shell-inspector-w", w + "px");
+      } catch (e) {}
+      r.setAttribute("data-prepainted", "");
+      if (q.get("embed") === "1") document.documentElement.dataset.embed = "1";
+    })();
+  </script>
+  <div class="shl-viewport">
+  <a class="shl-skip" href="#shl-main">Skip to content</a>
+  <div class="shl-app">
+    <nav class="shl-side" id="shl-nav" data-shell="nav" aria-label="Primary">
+      <div class="shl-rail" data-shell="rail">
+        <div class="shl-view-head" data-shell="header">
+        <button class="shl-ws" type="button" data-shell="anchor" data-anchor="workspace" data-action="menu" aria-controls="shl-ws-menu" aria-haspopup="menu" aria-expanded="false" data-tip="Acme LLC" aria-label="Acme LLC workspace"><span class="shl-mark" aria-hidden="true"><svg><use href="#i-mark"/></svg></span><span class="shl-label" data-ws-name>Acme LLC</span><span class="shl-trail" aria-hidden="true"><svg><use href="#i-chevrons"/></svg></span></button>
+        </div>
+        <div class="shl-rail-list">
+        <a class="shl-row" href="#home" data-shell="nav-item" data-nav-id="home" data-tip="Home"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-home"/></svg><svg class="shl-ico-on"><use href="#i-home-f"/></svg></span><span class="shl-label">Home</span></a>
+        <a class="shl-row" href="#inbox" data-shell="nav-item" data-nav-id="inbox" data-tip="Inbox"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-inbox"/></svg><svg class="shl-ico-on"><use href="#i-inbox-f"/></svg></span><span class="shl-label">Inbox</span></a>
+        <a class="shl-row" href="#projects" data-shell="nav-item" data-nav-id="projects" data-tip="Projects"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-projects"/></svg><svg class="shl-ico-on"><use href="#i-projects-f"/></svg></span><span class="shl-label">Projects</span></a>
+        <a class="shl-row" href="#docs" data-shell="nav-item" data-nav-id="docs" data-tip="Docs"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span class="shl-label">Docs</span></a>
+        <a class="shl-row" href="#reports" data-shell="nav-item" data-nav-id="reports" data-tip="Reports"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-reports"/></svg><svg class="shl-ico-on"><use href="#i-reports-f"/></svg></span><span class="shl-label">Reports</span></a>
+        </div>
+        <div class="shl-rail-foot">
+          <a class="shl-row" href="#settings" data-shell="nav-item" data-nav-id="settings" data-tip="Settings"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-settings"/></svg><svg class="shl-ico-on"><use href="#i-settings-f"/></svg></span><span class="shl-label">Settings</span></a>
+          <button class="shl-user" type="button" data-shell="anchor" data-anchor="account" data-action="menu" aria-controls="shl-account-menu" aria-haspopup="menu" aria-expanded="false" data-tip="Sam Rivera" aria-label="Account: Sam Rivera"><span class="shl-avatar" aria-hidden="true">SR</span></button>
+        </div>
+        <span class="shl-line" data-shell="divider" data-axis="y"></span>
+      </div>
+      <div class="shl-navbox">
+      <div class="shl-view" data-view="app">
+        <div class="shl-view-head" data-shell="header">
+        <button class="shl-ws" type="button" data-shell="anchor" data-anchor="workspace" data-action="menu" aria-controls="shl-ws-menu" aria-haspopup="menu" aria-expanded="false" data-tip="Acme LLC" aria-label="Acme LLC workspace"><span class="shl-mark" aria-hidden="true"><svg><use href="#i-mark"/></svg></span><span class="shl-label" data-ws-name>Acme LLC</span><span class="shl-trail" aria-hidden="true"><svg><use href="#i-chevrons"/></svg></span></button>
+        </div>
+        <div class="shl-searchwrap">
+        <button class="shl-search" type="button" data-shell="anchor" data-anchor="search" data-action="search" data-tip="Search" data-tip-kbd="⌘ K" aria-label="Search" aria-keyshortcuts="Meta+K Control+K"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="shl-label">Search</span><span class="shl-trail" aria-hidden="true"><kbd class="shl-kbd" data-mod>⌘</kbd><kbd class="shl-kbd">K</kbd></span></button>
+        </div>
+        <div class="shl-list shl-scroll">
+          <div class="shl-slide">
+            <a class="shl-row" href="#home" data-shell="nav-item" data-nav-id="home" data-tip="Home"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-home"/></svg><svg class="shl-ico-on"><use href="#i-home-f"/></svg></span><span class="shl-label">Home</span></a>
+            <a class="shl-row" href="#inbox" data-shell="nav-item" data-nav-id="inbox" data-tip="Inbox"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-inbox"/></svg><svg class="shl-ico-on"><use href="#i-inbox-f"/></svg></span><span class="shl-label">Inbox</span><span class="shl-trail">4</span></a>
+            <a class="shl-row" href="#projects" data-shell="nav-item" data-nav-id="projects" data-tip="Projects"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-projects"/></svg><svg class="shl-ico-on"><use href="#i-projects-f"/></svg></span><span class="shl-label">Projects</span></a>
+            <a class="shl-row" href="#docs" data-shell="nav-item" data-nav-id="docs" data-tip="Docs"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span class="shl-label">Docs</span></a>
+            <a class="shl-row" href="#reports" data-shell="nav-item" data-nav-id="reports" data-tip="Reports"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-reports"/></svg><svg class="shl-ico-on"><use href="#i-reports-f"/></svg></span><span class="shl-label">Reports</span></a>
+            <div class="shl-group" data-detail>
+              <button class="shl-group-label" type="button" aria-expanded="true"><span>Favorites</span><svg aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              <div class="shl-group-body"><div>
+              <a class="shl-row" href="#fav/website" data-shell="nav-item" data-nav-id="fav:website" data-tip="Website relaunch"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-projects"/></svg><svg class="shl-ico-on"><use href="#i-projects-f"/></svg></span><span class="shl-label">Website relaunch</span></a>
+              <a class="shl-row" href="#fav/roadmap" data-shell="nav-item" data-nav-id="fav:roadmap" data-tip="Roadmap 2027"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span class="shl-label">Roadmap 2027</span></a>
+              <a class="shl-row" href="#fav/sync" data-shell="nav-item" data-nav-id="fav:sync" data-tip="Weekly sync notes"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span class="shl-label">Weekly sync notes</span></a>
+              </div></div>
+            </div>
+            <div class="shl-group" data-detail>
+              <button class="shl-group-label" type="button" aria-expanded="true"><span>Teams</span><svg aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              <div class="shl-group-body"><div>
+              <a class="shl-row" href="#team/design" data-shell="nav-item" data-nav-id="team:design" data-tip="Design"><span class="shl-tile" data-shell="icon" aria-hidden="true" style="--shl-tile: #1a1a1a">D</span><span class="shl-label">Design</span></a>
+              <a class="shl-row" href="#team/engineering" data-shell="nav-item" data-nav-id="team:engineering" data-tip="Engineering"><span class="shl-tile" data-shell="icon" aria-hidden="true" style="--shl-tile: #4d4d4d">E</span><span class="shl-label">Engineering</span></a>
+              <a class="shl-row" href="#team/marketing" data-shell="nav-item" data-nav-id="team:marketing" data-tip="Marketing"><span class="shl-tile" data-shell="icon" aria-hidden="true" style="--shl-tile: #8a8a8a">M</span><span class="shl-label">Marketing</span></a>
+              </div></div>
+            </div>
+          </div>
+        </div>
+        <div class="shl-foot">
+          <span class="shl-line" data-shell="divider" data-axis="x"></span>
+          <a class="shl-row" href="#settings" data-shell="nav-item" data-nav-id="settings" data-tip="Settings"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-settings"/></svg><svg class="shl-ico-on"><use href="#i-settings-f"/></svg></span><span class="shl-label">Settings</span></a>
+          <a class="shl-row" href="#settings/members" data-shell="nav-item" data-nav-id="settings:members" data-tip="Invite people" data-label="Members" data-detail><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-users"/></svg><svg class="shl-ico-on"><use href="#i-users-f"/></svg></span><span class="shl-label">Invite people</span></a>
+          <span class="shl-foot-rule" data-shell="divider" aria-hidden="true"></span>
+          <button class="shl-user" type="button" data-shell="anchor" data-anchor="account" data-action="menu" aria-controls="shl-account-menu" aria-haspopup="menu" aria-expanded="false" data-tip="Sam Rivera" aria-label="Account: Sam Rivera"><span class="shl-avatar" aria-hidden="true">SR</span><span class="shl-user-lines shl-label"><span>Sam Rivera</span><span>sam@acme.example</span></span></button>
+        </div>
+      </div>
+      <div class="shl-view" data-view="settings">
+        <div class="shl-view-head" data-shell="header">
+          <a class="shl-row shl-row--tall" href="#back" data-shell="anchor" data-anchor="workspace" data-action="back" data-tip="Back to app"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg><use href="#i-arrow-left"/></svg></span><span class="shl-label">Back to app</span></a>
+        </div>
+        <div class="shl-searchwrap">
+        <button class="shl-search" type="button" data-shell="anchor" data-anchor="search" data-action="search" data-tip="Search settings" data-tip-kbd="⌘ K" aria-label="Search settings" aria-keyshortcuts="Meta+K Control+K"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="shl-label">Search settings</span><span class="shl-trail" aria-hidden="true"><kbd class="shl-kbd" data-mod>⌘</kbd><kbd class="shl-kbd">K</kbd></span></button>
+        </div>
+        <div class="shl-list shl-scroll">
+          <div class="shl-slide">
+            <div class="shl-group">
+              <button class="shl-group-label" type="button" aria-expanded="true"><span>Account</span><svg aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              <div class="shl-group-body"><div>
+              <a class="shl-row" href="#settings/profile" data-shell="nav-item" data-nav-id="settings:profile" data-tip="Profile"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-user"/></svg><svg class="shl-ico-on"><use href="#i-user-f"/></svg></span><span class="shl-label">Profile</span></a>
+              <a class="shl-row" href="#settings/preferences" data-shell="nav-item" data-nav-id="settings:preferences" data-tip="Preferences"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-sliders"/></svg><svg class="shl-ico-on"><use href="#i-sliders-f"/></svg></span><span class="shl-label">Preferences</span></a>
+              <a class="shl-row" href="#settings/notifications" data-shell="nav-item" data-nav-id="settings:notifications" data-tip="Notifications"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-bell"/></svg><svg class="shl-ico-on"><use href="#i-bell-f"/></svg></span><span class="shl-label">Notifications</span></a>
+              </div></div>
+            </div>
+            <div class="shl-group">
+              <button class="shl-group-label" type="button" aria-expanded="true"><span>Workspace</span><svg aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              <div class="shl-group-body"><div>
+              <a class="shl-row" href="#settings/general" data-shell="nav-item" data-nav-id="settings:general" data-tip="General" data-default><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-building"/></svg><svg class="shl-ico-on"><use href="#i-building-f"/></svg></span><span class="shl-label">General</span></a>
+              <a class="shl-row" href="#settings/members" data-shell="nav-item" data-nav-id="settings:members" data-tip="Members"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-users"/></svg><svg class="shl-ico-on"><use href="#i-users-f"/></svg></span><span class="shl-label">Members</span></a>
+              <a class="shl-row" href="#settings/billing" data-shell="nav-item" data-nav-id="settings:billing" data-tip="Billing"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-card"/></svg><svg class="shl-ico-on"><use href="#i-card-f"/></svg></span><span class="shl-label">Billing</span></a>
+              <a class="shl-row" href="#settings/integrations" data-shell="nav-item" data-nav-id="settings:integrations" data-tip="Integrations"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-blocks"/></svg><svg class="shl-ico-on"><use href="#i-blocks-f"/></svg></span><span class="shl-label">Integrations</span></a>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="shl-view" data-view="area" data-area="home">
+        <div class="shl-view-head" data-shell="header">
+          <div class="shl-view-title">Home</div>
+        </div>
+        <div class="shl-list shl-scroll">
+          <div class="shl-slide">
+            <a class="shl-row" href="#home/overview" data-shell="nav-item" data-nav-id="home:overview" data-tip="Overview" data-default data-crumb="Home"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-home"/></svg><svg class="shl-ico-on"><use href="#i-home-f"/></svg></span><span class="shl-label">Overview</span></a>
+            <a class="shl-row" href="#home/mine" data-shell="nav-item" data-nav-id="home:mine" data-tip="My work"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-user"/></svg><svg class="shl-ico-on"><use href="#i-user-f"/></svg></span><span class="shl-label">My work</span></a>
+            <a class="shl-row" href="#home/activity" data-shell="nav-item" data-nav-id="home:activity" data-tip="Activity"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-clock"/></svg><svg class="shl-ico-on"><use href="#i-clock-f"/></svg></span><span class="shl-label">Activity</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="shl-view" data-view="area" data-area="inbox">
+        <div class="shl-view-head" data-shell="header">
+          <div class="shl-view-title">Inbox</div>
+        </div>
+        <div class="shl-list shl-scroll">
+          <div class="shl-slide">
+            <a class="shl-row" href="#inbox/all" data-shell="nav-item" data-nav-id="inbox:all" data-tip="All" data-default data-crumb="Inbox"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-inbox"/></svg><svg class="shl-ico-on"><use href="#i-inbox-f"/></svg></span><span class="shl-label">All</span><span class="shl-trail">4</span></a>
+            <a class="shl-row" href="#inbox/mentions" data-shell="nav-item" data-nav-id="inbox:mentions" data-tip="Mentions"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-at"/></svg><svg class="shl-ico-on"><use href="#i-at-f"/></svg></span><span class="shl-label">Mentions</span><span class="shl-trail">1</span></a>
+            <a class="shl-row" href="#inbox/assigned" data-shell="nav-item" data-nav-id="inbox:assigned" data-tip="Assigned to me"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-user"/></svg><svg class="shl-ico-on"><use href="#i-user-f"/></svg></span><span class="shl-label">Assigned to me</span></a>
+            <a class="shl-row" href="#inbox/archive" data-shell="nav-item" data-nav-id="inbox:archive" data-tip="Archive"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-archive"/></svg><svg class="shl-ico-on"><use href="#i-archive-f"/></svg></span><span class="shl-label">Archive</span></a>
+          </div>
+        </div>
+      </div>
+      <div class="shl-view" data-view="area" data-area="projects">
+        <div class="shl-view-head" data-shell="header">
+          <div class="shl-view-title">Projects</div>
+        </div>
+        <div class="shl-list shl-scroll">
+          <div class="shl-slide">
+            <a class="shl-row" href="#projects/all" data-shell="nav-item" data-nav-id="projects:all" data-tip="All projects" data-default data-crumb="Projects"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-projects"/></svg><svg class="shl-ico-on"><use href="#i-projects-f"/></svg></span><span class="shl-label">All projects</span></a>
+            <a class="shl-row" href="#projects/active" data-shell="nav-item" data-nav-id="projects:active" data-tip="Active"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg><use href="#i-status-progress"/></svg></span><span class="shl-label">Active</span></a>
+            <a class="shl-row" href="#projects/done" data-shell="nav-item" data-nav-id="projects:done" data-tip="Completed"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg><use href="#i-status-done"/></svg></span><span class="shl-label">Completed</span></a>
+            <div class="shl-group">
+              <button class="shl-group-label" type="button" aria-expanded="true"><span>Teams</span><svg aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              <div class="shl-group-body"><div>
+              <a class="shl-row" href="#team/design" data-shell="nav-item" data-nav-id="team:design" data-tip="Design"><span class="shl-tile" data-shell="icon" aria-hidden="true" style="--shl-tile: #1a1a1a">D</span><span class="shl-label">Design</span></a>
+              <a class="shl-row" href="#team/engineering" data-shell="nav-item" data-nav-id="team:engineering" data-tip="Engineering"><span class="shl-tile" data-shell="icon" aria-hidden="true" style="--shl-tile: #4d4d4d">E</span><span class="shl-label">Engineering</span></a>
+              <a class="shl-row" href="#team/marketing" data-shell="nav-item" data-nav-id="team:marketing" data-tip="Marketing"><span class="shl-tile" data-shell="icon" aria-hidden="true" style="--shl-tile: #8a8a8a">M</span><span class="shl-label">Marketing</span></a>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="shl-view" data-view="area" data-area="docs">
+        <div class="shl-view-head" data-shell="header">
+          <div class="shl-view-title">Docs</div>
+        </div>
+        <div class="shl-list shl-scroll">
+          <div class="shl-slide">
+            <a class="shl-row" href="#docs/all" data-shell="nav-item" data-nav-id="docs:all" data-tip="All docs" data-default data-crumb="Docs"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span class="shl-label">All docs</span></a>
+            <a class="shl-row" href="#docs/shared" data-shell="nav-item" data-nav-id="docs:shared" data-tip="Shared with me"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-users"/></svg><svg class="shl-ico-on"><use href="#i-users-f"/></svg></span><span class="shl-label">Shared with me</span></a>
+            <a class="shl-row" href="#docs/drafts" data-shell="nav-item" data-nav-id="docs:drafts" data-tip="Drafts"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-pin"/></svg><svg class="shl-ico-on"><use href="#i-pin-f"/></svg></span><span class="shl-label">Drafts</span></a>
+            <div class="shl-group">
+              <button class="shl-group-label" type="button" aria-expanded="true"><span>Pinned</span><svg aria-hidden="true"><use href="#i-chevron-down"/></svg></button>
+              <div class="shl-group-body"><div>
+              <a class="shl-row" href="#fav/roadmap" data-shell="nav-item" data-nav-id="fav:roadmap" data-tip="Roadmap 2027"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span class="shl-label">Roadmap 2027</span></a>
+              <a class="shl-row" href="#fav/sync" data-shell="nav-item" data-nav-id="fav:sync" data-tip="Weekly sync notes"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span class="shl-label">Weekly sync notes</span></a>
+              </div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="shl-view" data-view="area" data-area="reports">
+        <div class="shl-view-head" data-shell="header">
+          <div class="shl-view-title">Reports</div>
+        </div>
+        <div class="shl-list shl-scroll">
+          <div class="shl-slide">
+            <a class="shl-row" href="#reports/overview" data-shell="nav-item" data-nav-id="reports:overview" data-tip="Overview" data-default data-crumb="Reports"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-reports"/></svg><svg class="shl-ico-on"><use href="#i-reports-f"/></svg></span><span class="shl-label">Overview</span></a>
+            <a class="shl-row" href="#reports/throughput" data-shell="nav-item" data-nav-id="reports:throughput" data-tip="Throughput"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg><use href="#i-calendar"/></svg></span><span class="shl-label">Throughput</span></a>
+            <a class="shl-row" href="#reports/cycle" data-shell="nav-item" data-nav-id="reports:cycle" data-tip="Cycle time"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-clock"/></svg><svg class="shl-ico-on"><use href="#i-clock-f"/></svg></span><span class="shl-label">Cycle time</span></a>
+          </div>
+        </div>
+      </div>
+        <button class="shl-icon-btn shl-drawer-close" type="button" data-shell="toggle-nav" aria-label="Close navigation"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+        <span class="shl-line" data-shell="divider" data-axis="y"></span>
+      </div>
+    </nav>
+    <div class="shl-main">
+      <div class="shl-frame">
+        <header class="shl-header" data-shell="header">
+          <div class="shl-header-row">
+            <button class="shl-icon-btn" type="button" data-shell="toggle-nav" data-tip-always data-tip-kbd="⌘ B" aria-label="Collapse sidebar" aria-expanded="true" aria-keyshortcuts="Meta+B Control+B"><svg class="shl-g-side" aria-hidden="true"><use href="#i-sidebar"/></svg><svg class="shl-g-menu" aria-hidden="true"><use href="#i-menu"/></svg></button>
+            <button class="shl-ws shl-ws--top" type="button" data-shell="anchor" data-anchor="workspace" data-action="menu" aria-controls="shl-ws-menu" aria-haspopup="menu" aria-expanded="false" data-tip="Acme LLC" aria-label="Acme LLC workspace"><span class="shl-mark" aria-hidden="true"><svg><use href="#i-mark"/></svg></span><span class="shl-label" data-ws-name>Acme LLC</span><span class="shl-trail" aria-hidden="true"><svg><use href="#i-chevrons"/></svg></span></button>
+            <nav class="shl-crumbs" aria-label="Breadcrumb">
+              <button class="shl-icon-btn shl-crumb-back" type="button" aria-label="Back"><svg aria-hidden="true"><use href="#i-chevron-left"/></svg></button>
+              <ol></ol>
+            </nav>
+            <div class="shl-hactions">
+              <button class="shl-search shl-hsearch" type="button" data-action="search" aria-label="Search" aria-keyshortcuts="Meta+K Control+K"><svg aria-hidden="true"><use href="#i-search"/></svg><span class="shl-label">Search</span><span class="shl-trail" aria-hidden="true"><kbd class="shl-kbd" data-mod>⌘</kbd><kbd class="shl-kbd">K</kbd></span></button>
+              <button class="shl-icon-btn shl-hsearch-btn" type="button" data-action="search" data-tip-always data-tip="Search" data-tip-kbd="⌘ K" aria-label="Search"><svg aria-hidden="true"><use href="#i-search"/></svg></button>
+              <a class="shl-btn" href="#settings/members" data-nav-id="settings:members" data-hide="phone" data-detail>Invite</a>
+              <button class="shl-icon-btn" type="button" data-shell="toggle-panel" data-tip-always data-tip-kbd="⌘ I" aria-label="Show details" aria-expanded="false" aria-keyshortcuts="Meta+I Control+I"><svg aria-hidden="true"><use href="#i-info"/></svg></button>
+            </div>
+          </div>
+        <nav class="shl-tabs" aria-label="Sections">
+          <span class="shl-tab-pill" aria-hidden="true"></span>
+          <a class="shl-tab" href="#home" data-shell="nav-item" data-nav-id="home">Home</a>
+          <a class="shl-tab" href="#inbox" data-shell="nav-item" data-nav-id="inbox">Inbox</a>
+          <a class="shl-tab" href="#projects" data-shell="nav-item" data-nav-id="projects">Projects</a>
+          <a class="shl-tab" href="#docs" data-shell="nav-item" data-nav-id="docs">Docs</a>
+          <a class="shl-tab" href="#reports" data-shell="nav-item" data-nav-id="reports">Reports</a>
+          <a class="shl-tab" href="#settings" data-shell="nav-item" data-nav-id="settings">Settings</a>
+        </nav>
+          <span class="shl-line" data-shell="divider" data-axis="x"></span>
+        </header>
+        <main class="shl-body" id="shl-main" tabindex="-1" aria-label="Content">
+          <!-- Page content. Its scroller carries data-shell="content": the one scroll owner. -->
+        </main>
+      </div>
+      <div class="shl-slot">
+        <div class="shl-resize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Resize details" aria-controls="shl-panel"></div>
+        <aside class="shl-panel" id="shl-panel" data-shell="panel" aria-label="Details">
+          <span class="shl-line" data-shell="divider" data-axis="y"></span>
+          <div class="shl-panel-head" data-shell="header">
+            <span class="shl-panel-title" id="shl-panel-title">Details</span>
+            <button class="shl-icon-btn" type="button" data-shell="toggle-panel" aria-label="Close details"><svg aria-hidden="true"><use href="#i-x"/></svg></button>
+            <div class="shl-panel-tabs" role="tablist" aria-label="Panel sections">
+              <button class="shl-tab" type="button" role="tab" data-panel-tab="details" aria-selected="true" aria-current="page">Details</button>
+              <button class="shl-tab" type="button" role="tab" data-panel-tab="activity" aria-selected="false">Activity</button>
+            </div>
+            <span class="shl-line" data-shell="divider" data-axis="x"></span>
+          </div>
+          <div class="shl-panel-body shl-scroll" id="shl-panel-body"></div>
+        </aside>
+      </div>
+    </div>
+    <nav class="shl-tabbar" aria-label="Tabs">
+      <span class="shl-line" data-shell="divider" data-axis="x"></span>
+      <a class="shl-tabbar-item" href="#home" data-shell="nav-item" data-nav-id="home"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-home"/></svg><svg class="shl-ico-on"><use href="#i-home-f"/></svg></span><span>Home</span></a>
+      <a class="shl-tabbar-item" href="#inbox" data-shell="nav-item" data-nav-id="inbox"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-inbox"/></svg><svg class="shl-ico-on"><use href="#i-inbox-f"/></svg></span><span>Inbox</span></a>
+      <a class="shl-tabbar-item" href="#projects" data-shell="nav-item" data-nav-id="projects"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-projects"/></svg><svg class="shl-ico-on"><use href="#i-projects-f"/></svg></span><span>Projects</span></a>
+      <a class="shl-tabbar-item" href="#docs" data-shell="nav-item" data-nav-id="docs"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span>Docs</span></a>
+      <button class="shl-tabbar-item" type="button" data-shell="toggle-nav" aria-label="Menu"><span class="shl-ico" aria-hidden="true"><svg><use href="#i-menu"/></svg></span><span>Menu</span></button>
+    </nav>
+    <div class="shl-scrim" data-action="close-drawer" aria-hidden="true"></div>
+  </div>
+  <div class="shl-layers">
+    <div class="shl-menu" id="shl-ws-menu" role="menu" aria-label="Workspace" data-shell="layer">
+      <div class="shl-menu-label">Workspaces</div>
+      <button class="shl-menu-item" type="button" role="menuitem" data-action="workspace" data-name="Acme LLC"><span class="shl-mark" aria-hidden="true">A</span>Acme LLC<svg class="shl-check" aria-hidden="true"><use href="#i-check"/></svg></button>
+      <button class="shl-menu-item" type="button" role="menuitem" data-action="workspace" data-name="Field Lab"><span class="shl-mark" aria-hidden="true">F</span>Field Lab<svg class="shl-check" aria-hidden="true" hidden><use href="#i-check"/></svg></button>
+      <div class="shl-menu-sep" role="separator"></div>
+      <button class="shl-menu-item" type="button" role="menuitem" data-nav-id="settings:general"><svg aria-hidden="true"><use href="#i-settings"/></svg>Workspace settings</button>
+      <button class="shl-menu-item" type="button" role="menuitem" data-nav-id="settings:members"><svg aria-hidden="true"><use href="#i-users"/></svg>Invite and manage members</button>
+    </div>
+    <div class="shl-menu" id="shl-account-menu" role="menu" aria-label="Account" data-shell="layer">
+      <div class="shl-menu-label">sam@acme.example</div>
+      <button class="shl-menu-item" type="button" role="menuitem" data-nav-id="settings:profile"><svg aria-hidden="true"><use href="#i-user"/></svg>Profile</button>
+      <button class="shl-menu-item" type="button" role="menuitem" data-nav-id="settings:preferences"><svg aria-hidden="true"><use href="#i-sliders"/></svg>Preferences</button>
+      <button class="shl-menu-item" type="button" role="menuitem" data-nav-id="settings:notifications"><svg aria-hidden="true"><use href="#i-bell"/></svg>Notifications</button>
+    </div>
+    <div class="shl-backdrop" data-shell="layer"></div>
+    <div class="shl-dialog" role="dialog" aria-modal="true" aria-label="Search" data-shell="layer">
+      <div class="shl-dialog-input">
+        <svg aria-hidden="true"><use href="#i-search"/></svg>
+        <input type="text" role="combobox" aria-expanded="true" aria-controls="shl-search-list" aria-autocomplete="list" aria-label="Search pages and settings" placeholder="Search pages and settings" autocomplete="off" spellcheck="false">
+        <kbd class="shl-kbd">Esc</kbd>
+        <span class="shl-line" data-shell="divider" data-axis="x"></span>
+      </div>
+      <ul class="shl-dialog-list shl-scroll" id="shl-search-list" role="listbox" aria-label="Results"></ul>
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="dock" data-shell-ignore role="toolbar" aria-label="Shell variants">
+  <div class="dock-tabs" role="tablist" aria-label="Archetype">
+    <span class="dock-ind" aria-hidden="true"></span>
+    <button class="dock-tab" type="button" role="tab" data-arch="classic" data-label="Classic" aria-selected="false"><span class="dock-key">1</span></button>
+    <button class="dock-tab" type="button" role="tab" data-arch="inset" data-label="Inset" aria-selected="false"><span class="dock-key">2</span></button>
+    <button class="dock-tab" type="button" role="tab" data-arch="rail" data-label="Rail" aria-selected="false"><span class="dock-key">3</span></button>
+    <button class="dock-tab" type="button" role="tab" data-arch="two-tier" data-label="Two-tier" aria-selected="false"><span class="dock-key">4</span></button>
+    <button class="dock-tab" type="button" role="tab" data-arch="top-nav" data-label="Top nav" aria-selected="false"><span class="dock-key">5</span></button>
+    <button class="dock-tab" type="button" role="tab" data-arch="inspector" data-label="Inspector" aria-selected="false"><span class="dock-key">6</span></button>
+    <button class="dock-tab" type="button" role="tab" data-arch="settings" data-label="Settings" aria-selected="false"><span class="dock-key">7</span></button>
+    <button class="dock-tab" type="button" role="tab" data-arch="mobile" data-label="Mobile" aria-selected="false"><span class="dock-key">8</span></button>
+  </div>
+  <span class="dock-sep" aria-hidden="true"></span>
+  <button class="dock-btn" type="button" data-dock="collapse" aria-pressed="false" aria-label="Collapse sidebar" data-label="Sidebar"><svg aria-hidden="true"><use href="#i-sidebar"/></svg></button>
+  <button class="dock-btn" type="button" data-dock="panel" aria-pressed="false" aria-label="Details panel" data-label="Details"><svg aria-hidden="true"><use href="#i-info"/></svg></button>
+  <button class="dock-btn" type="button" data-dock="settings" aria-pressed="false" aria-label="Settings navigation" data-label="Settings nav"><svg aria-hidden="true"><use href="#i-settings"/></svg></button>
+  <button class="dock-btn" type="button" data-dock="theme" aria-pressed="false" aria-label="Dark theme" data-label="Theme"><svg class="dock-sun" aria-hidden="true"><use href="#i-sun"/></svg><svg class="dock-moon" aria-hidden="true"><use href="#i-moon"/></svg></button>
+</div>
+
+<script src="shell.js"></script>
+<script>
+/* Demo content for the reference shell. The shell itself knows nothing
+   about this domain; it only reports navigation and crumb events. */
+(function () {
+  "use strict";
+
+  var root = document.getElementById("app");
+  var body = document.getElementById("shl-main");
+  var panelBody = document.getElementById("shl-panel-body");
+  var panelTitle = document.getElementById("shl-panel-title");
+
+  /* ---- data ------------------------------------------------------------ */
+  var PEOPLE = {
+    mc: "Maya Chen", jw: "Jonas Weber", pn: "Priya Natarajan", lm: "Leo Martins",
+    as: "Ana Silva", sr: "Sam Rivera", ko: "Kenji Ono", ez: "Elif Zengin"
+  };
+  var STATUS = {
+    planned: { label: "Planned", icon: "status-todo" },
+    active: { label: "In progress", icon: "status-progress" },
+    done: { label: "Completed", icon: "status-done" }
+  };
+  var PROJECTS = [
+    { key: "website", name: "Website relaunch", lead: "mc", team: "Design", status: "active", done: 8, total: 12, updated: "2h", target: "Dec 18",
+      desc: "Rebuild the marketing site on the shared design system: faster pages, a simpler content model and one set of components for product and marketing." },
+    { key: "mobile", name: "Mobile app 2.0", lead: "jw", team: "Engineering", status: "active", done: 21, total: 34, updated: "5h", target: "Jan 30",
+      desc: "Offline mode, a new navigation model and push notifications for mentions and assignments." },
+    { key: "onboarding", name: "Onboarding flow", lead: "pn", team: "Design", status: "active", done: 5, total: 9, updated: "Yesterday", target: "Dec 12",
+      desc: "A shorter first run: pick a template, import existing work, invite the team." },
+    { key: "billing", name: "Usage-based billing", lead: "lm", team: "Engineering", status: "active", done: 3, total: 15, updated: "Yesterday", target: "Feb 14",
+      desc: "Meter usage per workspace, show it in Billing and send a notice before limits are reached." },
+    { key: "help", name: "Help center refresh", lead: "ko", team: "Marketing", status: "active", done: 11, total: 14, updated: "2d", target: "Dec 20",
+      desc: "Rewrite the top 40 articles, add search analytics and retire outdated screenshots." },
+    { key: "launch", name: "Spring launch campaign", lead: "as", team: "Marketing", status: "planned", done: 0, total: 10, updated: "3d", target: "Mar 4",
+      desc: "Announcement, launch page, customer stories and a webinar for the spring release." },
+    { key: "api", name: "API performance", lead: "ez", team: "Engineering", status: "done", done: 18, total: 18, updated: "Nov 28", target: "Nov 28",
+      desc: "Cut p95 latency on list endpoints in half with cursor pagination and response caching." },
+    { key: "brand", name: "Brand guidelines", lead: "mc", team: "Design", status: "done", done: 7, total: 7, updated: "Nov 21", target: "Nov 21",
+      desc: "One reference for logo use, type, color and voice, shared with agencies." },
+    { key: "search", name: "Search relevance", lead: "ez", team: "Engineering", status: "active", done: 6, total: 13, updated: "3d", target: "Jan 16",
+      desc: "Rank recent and assigned work higher and add typo tolerance." },
+    { key: "pricing", name: "Pricing page test", lead: "as", team: "Marketing", status: "active", done: 2, total: 6, updated: "4d", target: "Dec 22",
+      desc: "Test annual-first pricing against the current page with new visitors." },
+    { key: "a11y", name: "Accessibility audit", lead: "ko", team: "Design", status: "active", done: 9, total: 21, updated: "4d", target: "Jan 9",
+      desc: "Keyboard paths, focus order and contrast across the ten most used screens." },
+    { key: "sso", name: "Single sign-on", lead: "lm", team: "Engineering", status: "planned", done: 0, total: 8, updated: "5d", target: "Feb 28",
+      desc: "SAML and SCIM for workspaces on the Enterprise plan." },
+    { key: "templates", name: "Project templates", lead: "pn", team: "Design", status: "active", done: 4, total: 11, updated: "6d", target: "Jan 23",
+      desc: "Starter templates for launches, sprints and research projects." },
+    { key: "newsletter", name: "Customer newsletter", lead: "as", team: "Marketing", status: "active", done: 3, total: 4, updated: "1w", target: "Dec 10",
+      desc: "Monthly product update with one customer story." },
+    { key: "export", name: "Data export", lead: "jw", team: "Engineering", status: "planned", done: 0, total: 7, updated: "1w", target: "Mar 12",
+      desc: "Nightly export to cloud storage in CSV and JSON." },
+    { key: "icons", name: "Icon set cleanup", lead: "mc", team: "Design", status: "done", done: 12, total: 12, updated: "Nov 18", target: "Nov 18",
+      desc: "One stroke weight, one grid and filled variants for active states." },
+    { key: "events", name: "Conference booth", lead: "ko", team: "Marketing", status: "planned", done: 1, total: 9, updated: "2w", target: "Apr 2",
+      desc: "Booth design, demo script and follow-up sequence for the spring conference." },
+    { key: "mobileweb", name: "Mobile web polish", lead: "pn", team: "Design", status: "done", done: 15, total: 15, updated: "Nov 12", target: "Nov 12",
+      desc: "Tab bar, safe areas and touch targets on small screens." },
+    { key: "uptime", name: "Status page", lead: "ez", team: "Engineering", status: "done", done: 5, total: 5, updated: "Nov 6", target: "Nov 6",
+      desc: "Public status page with incident history and subscriptions." },
+    { key: "onboard-email", name: "Onboarding emails", lead: "as", team: "Marketing", status: "active", done: 5, total: 8, updated: "2w", target: "Dec 19",
+      desc: "Five emails over the first two weeks, each with one clear next step." }
+  ];
+  var TASKS = {
+    website: [
+      ["Homepage hero copy", "mc", "active", "Dec 6"], ["Pricing page layout", "pn", "planned", "Dec 9"],
+      ["Image pipeline for case studies", "jw", "done", "Dec 2"], ["Navigation and footer", "mc", "done", "Nov 29"],
+      ["Redirect map for old URLs", "lm", "planned", "Dec 11"], ["Accessibility pass", "ko", "planned", "Dec 15"],
+      ["Analytics events", "ez", "active", "Dec 10"]
+    ]
+  };
+  var GENERIC_TASKS = [["Write the brief", "done"], ["Review open questions", "done"], ["First draft", "active"], ["Feedback round", "planned"], ["Final review", "planned"]];
+  var INBOX = [
+    { who: "mc", text: "commented on", target: "Homepage hero copy", note: "Shorter is better here. Can we try one line?", time: "4m", unread: true, kind: "mentions" },
+    { who: "jw", text: "assigned you", target: "Redirect map for old URLs", note: "Needs to ship before the DNS switch.", time: "1h", unread: true, kind: "assigned" },
+    { who: "pn", text: "mentioned you in", target: "Onboarding flow", note: "Sam, does the import step cover spreadsheets?", time: "3h", unread: true, kind: "mentions" },
+    { who: "lm", text: "moved the target date of", target: "Usage-based billing", note: "New target: Feb 14.", time: "Yesterday", unread: true, kind: "all" },
+    { who: "as", text: "shared", target: "Spring launch brief", note: "First draft for review.", time: "2d", unread: false, kind: "all" },
+    { who: "ko", text: "completed", target: "Search analytics setup", note: "Dashboards are live in Reports.", time: "3d", unread: false, kind: "assigned" },
+    { who: "ez", text: "closed", target: "API performance", note: "All 18 tasks done. Thanks, everyone.", time: "Nov 28", unread: false, kind: "all" }
+  ];
+  var DOCS = [
+    { key: "roadmap", title: "Roadmap 2027", owner: "mc", time: "2h", kind: "all" },
+    { key: "sync", title: "Weekly sync notes", owner: "sr", time: "Yesterday", kind: "all" },
+    { key: "brief", title: "Spring launch brief", owner: "as", time: "2d", kind: "shared" },
+    { key: "review", title: "Design review checklist", owner: "pn", time: "4d", kind: "shared" },
+    { key: "release", title: "Release process", owner: "jw", time: "Nov 26", kind: "all" },
+    { key: "hiring", title: "Hiring plan Q1", owner: "sr", time: "Nov 20", kind: "drafts" }
+  ];
+
+  /* ---- helpers --------------------------------------------------------- */
+  function esc(s) {
+    return String(s).replace(/[&<>"]/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; });
+  }
+  function icon(name, cls) {
+    return '<svg class="' + (cls || "") + '" aria-hidden="true"><use href="#i-' + name + '"/></svg>';
+  }
+  function initials(k) {
+    return PEOPLE[k].split(" ").map(function (s) { return s[0]; }).join("");
+  }
+  function av(k, cls) {
+    return '<span class="pg-av ' + (cls || "") + '" aria-hidden="true">' + initials(k) + "</span>";
+  }
+  function person(k) {
+    return '<span class="pg-person">' + av(k) + "<span>" + esc(PEOPLE[k]) + "</span></span>";
+  }
+  function status(s) {
+    return '<span class="pg-status">' + icon(STATUS[s].icon) + "<span>" + STATUS[s].label + "</span></span>";
+  }
+  function project(key) {
+    return PROJECTS.filter(function (p) { return p.key === key; })[0];
+  }
+  function tasksOf(key) {
+    if (TASKS[key]) return TASKS[key];
+    var p = project(key);
+    return GENERIC_TASKS.map(function (t, i) {
+      var st = p.status === "done" ? "done" : p.status === "planned" ? "planned" : t[1];
+      return [t[0], [p.lead, "sr", "pn", "jw", "ko"][i % 5], st, ["Nov 30", "Dec 4", "Dec 8", "Dec 12", "Dec 16"][i]];
+    });
+  }
+  function scroller(inner) {
+    return '<div class="shl-scroll pg-scroll" data-shell="content">' + inner + "</div>";
+  }
+
+  /* ---- state ----------------------------------------------------------- */
+  var shell = null;
+  var ctx = { id: null, page: null, sub: null, levels: [], selected: "website", filter: "all" };
+  function arch() {
+    return shell ? shell.get().archetype : root.dataset.archetype;
+  }
+  function inspectorMode() {
+    return arch() === "inspector";
+  }
+
+  /* ---- toolbar + segmented ------------------------------------------- */
+  function seg(options, value, name) {
+    return '<div class="pg-seg" role="group" aria-label="' + name + '" data-seg="' + name + '"><span class="pg-seg-thumb" aria-hidden="true"></span>' +
+      options.map(function (o) {
+        return '<button type="button" data-value="' + o[0] + '" aria-pressed="' + (o[0] === value) + '">' + o[1] +
+          (o[2] != null ? '<span class="pg-count">' + o[2] + "</span>" : "") + "</button>";
+      }).join("") + "</div>";
+  }
+  function placeThumbs(animate) {
+    body.querySelectorAll(".pg-seg").forEach(function (s) {
+      var on = s.querySelector("[aria-pressed='true']");
+      var th = s.querySelector(".pg-seg-thumb");
+      if (!on || !th) return;
+      if (!animate) th.style.transition = "none";
+      th.style.width = on.offsetWidth + "px";
+      th.style.transform = "translateX(" + on.offsetLeft + "px)";
+      if (!animate) { void th.offsetWidth; th.style.transition = ""; }
+    });
+  }
+  function toolbar(inner) {
+    return '<div class="shl-toolbar">' + inner + '<span class="shl-line" data-shell="divider" data-axis="x"></span></div>';
+  }
+
+  /* ---- pages ----------------------------------------------------------- */
+  function projectList(filter, team) {
+    var list = PROJECTS.filter(function (p) {
+      if (team && p.team.toLowerCase() !== team) return false;
+      if (filter === "active") return p.status !== "done";
+      if (filter === "done") return p.status === "done";
+      return true;
+    });
+    var counts = {
+      all: PROJECTS.length,
+      active: PROJECTS.filter(function (p) { return p.status !== "done"; }).length,
+      done: PROJECTS.filter(function (p) { return p.status === "done"; }).length
+    };
+    var bar = toolbar(
+      seg([["all", "All", counts.all], ["active", "Active", counts.active], ["done", "Completed", counts.done]], filter, "Filter projects") +
+      '<span class="pg-grow"></span>' +
+      '<button class="shl-btn" type="button" data-variant="secondary" data-demo="filter">' + icon("filter") + "Filter</button>" +
+      '<button class="shl-btn" type="button" data-variant="primary" data-hide="phone" data-demo="new">' + icon("plus") + "New project</button>"
+    );
+    var rows = list.map(function (p) {
+      var sel = inspectorMode() && ctx.selected === p.key;
+      return '<a class="pg-row pg-drop" href="#project/' + p.key + '" role="row" data-project="' + p.key + '"' + (sel ? ' aria-selected="true"' : "") + ">" +
+        '<span class="pg-name">' + icon("projects") + "<span>" + esc(p.name) + "</span></span>" +
+        '<span class="pg-hide-sm">' + person(p.lead) + "</span>" +
+        status(p.status) +
+        '<span class="pg-num pg-soft pg-end pg-hide-sm">' + p.done + " / " + p.total + "</span>" +
+        '<span class="pg-time">' + p.updated + "</span></a>";
+    }).join("");
+    var head = '<div class="pg-head pg-cols pg-drop" role="row"><span>Name</span><span class="pg-hide-sm">Lead</span><span>Status</span><span class="pg-end pg-hide-sm">Tasks</span><span class="pg-end">Updated</span></div>';
+    return bar + scroller('<div class="pg-list pg-cols" role="table" aria-label="Projects">' + head + rows + "</div>");
+  }
+  function projectPage(key) {
+    var p = project(key);
+    var tasks = tasksOf(key);
+    var bar = toolbar(
+      seg([["list", "List"], ["board", "Board"], ["timeline", "Timeline"]], "list", "View") +
+      '<span class="pg-grow"></span>' +
+      '<button class="shl-btn" type="button" data-variant="secondary" data-demo="filter">' + icon("filter") + "Filter</button>" +
+      '<button class="shl-btn" type="button" data-variant="primary" data-hide="phone" data-demo="new">' + icon("plus") + "New task</button>"
+    );
+    var head = '<div class="pg-head pg-cols-task pg-drop" role="row"><span>Task</span><span class="pg-hide-sm">Assignee</span><span>Status</span><span class="pg-end">Due</span></div>';
+    var groups = ["active", "planned", "done"].map(function (st) {
+      var rows = tasks.map(function (t, i) { return [t, i]; }).filter(function (x) { return x[0][2] === st; });
+      if (!rows.length) return "";
+      return '<div class="pg-grp" role="rowgroup"><div class="pg-grp-head" role="row"><span role="rowheader" style="display:contents">' + icon(STATUS[st].icon) + STATUS[st].label + '<span class="pg-grp-count">' + rows.length + "</span></span></div>" +
+        rows.map(function (x) {
+          var t = x[0];
+          return '<a class="pg-row pg-drop" href="#task/' + key + "/" + x[1] + '" role="row" data-task="' + x[1] + '">' +
+            '<span class="pg-name">' + icon(STATUS[t[2]].icon) + "<span>" + esc(t[0]) + "</span></span>" +
+            '<span class="pg-hide-sm">' + person(t[1]) + "</span>" + status(t[2]) +
+            '<span class="pg-time">' + t[3] + "</span></a>";
+        }).join("") + "</div>";
+    }).join("");
+    return bar + scroller('<div class="pg-list pg-cols-task" role="table" aria-label="' + esc(p.name) + ' tasks">' + head + groups + "</div>");
+  }
+  function taskPage(key, i) {
+    var p = project(key);
+    var t = tasksOf(key)[i];
+    return scroller('<article class="pg-page">' +
+      '<h1 class="pg-h1">' + esc(t[0]) + "</h1>" +
+      '<div class="pg-props">' +
+      '<span class="pg-chip">' + icon(STATUS[t[2]].icon) + STATUS[t[2]].label + "</span>" +
+      '<span class="pg-chip">' + av(t[1]) + esc(PEOPLE[t[1]]) + "</span>" +
+      '<span class="pg-chip">' + icon("calendar") + "Due " + t[3] + "</span>" +
+      '<span class="pg-chip">' + icon("projects") + esc(p.name) + "</span></div>" +
+      '<div class="pg-prose"><p>This task is part of ' + esc(p.name) + ". " + esc(p.desc) + "</p>" +
+      "<p>Keep the scope to what is listed below. Anything else goes into a follow-up task so the review stays small.</p></div>" +
+      '<section class="pg-section"><h2 class="pg-section-title" style="margin-left:0">Checklist</h2><div class="pg-checks">' +
+      '<div class="pg-check" data-done>' + icon("status-done") + "Agree on scope with " + esc(PEOPLE[p.lead]) + "</div>" +
+      '<div class="pg-check" data-done>' + icon("status-done") + "Collect references</div>" +
+      '<div class="pg-check">' + icon("status-todo") + "Draft and share for review</div>" +
+      '<div class="pg-check">' + icon("status-todo") + "Apply feedback and close</div></div></section>" +
+      "</article>");
+  }
+  function homePage(sub) {
+    var title = sub === "mine" ? "My work" : sub === "activity" ? "Activity" : "Good morning, Sam";
+    var lead = sub === "activity" ? "What changed across Acme LLC in the last two days." : "4 items need your attention today.";
+    var cont = PROJECTS.slice(0, 3).map(function (p) {
+      return '<a class="pg-row" href="#project/' + p.key + '" data-project="' + p.key + '" style="--cols: minmax(0,1fr) auto">' +
+        '<span class="pg-name">' + icon("projects") + "<span>" + esc(p.name) + "</span></span>" +
+        '<span class="pg-time">' + p.updated + "</span></a>";
+    }).join("");
+    var due = TASKS.website.filter(function (t) { return t[2] !== "done"; }).slice(0, 4).map(function (t) {
+      return '<a class="pg-row" href="#project/website" data-project="website" style="--cols: minmax(0,1fr) auto">' +
+        '<span class="pg-name">' + icon(STATUS[t[2]].icon) + "<span>" + esc(t[0]) + "</span></span>" +
+        '<span class="pg-time">' + t[3] + "</span></a>";
+    }).join("");
+    return scroller('<div class="pg-page">' +
+      '<h1 class="pg-h1">' + title + '</h1><p class="pg-sub">' + lead + "</p>" +
+      '<section class="pg-section"><h2 class="pg-section-title">Continue</h2><div class="pg-list">' + cont + "</div></section>" +
+      '<section class="pg-section"><h2 class="pg-section-title">Due this week</h2><div class="pg-list">' + due + "</div></section>" +
+      "</div>");
+  }
+  function inboxPage(sub) {
+    var list = INBOX.filter(function (m) { return !sub || sub === "all" || m.kind === sub; });
+    if (sub === "archive") list = INBOX.slice(4);
+    var rows = list.map(function (m) {
+      return '<a class="pg-row pg-msg" href="#inbox" ' + (m.unread ? "data-unread" : "") + ">" + av(m.who, "pg-av--lg") +
+        '<span class="pg-msg-text"><span><strong>' + esc(PEOPLE[m.who]) + "</strong> " + esc(m.text) + " " + esc(m.target) + '</span><span class="pg-muted">' + esc(m.note) + "</span></span>" +
+        '<span class="pg-time">' + m.time + "</span></a>";
+    }).join("");
+    var bar = toolbar(seg([["all", "All"], ["unread", "Unread", 4]], "all", "Inbox filter") + '<span class="pg-grow"></span><button class="shl-btn" type="button" data-variant="secondary" data-demo="read">' + icon("check") + "Mark all read</button>");
+    return bar + scroller('<div class="pg-list" role="list" aria-label="Notifications">' + rows + "</div>");
+  }
+  function docsPage(sub) {
+    var list = DOCS.filter(function (d) { return !sub || sub === "all" || d.kind === sub; });
+    var rows = list.map(function (d) {
+      return '<a class="pg-row pg-drop" href="#doc/' + d.key + '" data-doc="' + d.key + '" style="--cols: minmax(0,2fr) minmax(0,1fr) 84px; --cols-sm: minmax(0,2fr) minmax(0,0fr) 84px">' +
+        '<span class="pg-name">' + icon("docs") + "<span>" + esc(d.title) + "</span></span>" +
+        '<span class="pg-hide-sm">' + person(d.owner) + '</span><span class="pg-time">' + d.time + "</span></a>";
+    }).join("");
+    var bar = toolbar(seg([["all", "All"], ["mine", "Created by me"]], "all", "Docs filter") + '<span class="pg-grow"></span><button class="shl-btn" type="button" data-variant="primary" data-demo="new">' + icon("plus") + "New doc</button>");
+    return bar + scroller('<div class="pg-list" role="list" aria-label="Docs">' + rows + "</div>");
+  }
+  function docPage(key) {
+    var d = DOCS.filter(function (x) { return x.key === key; })[0];
+    return scroller('<article class="pg-page">' +
+      '<h1 class="pg-h1">' + esc(d.title) + '</h1><p class="pg-sub">Edited by ' + esc(PEOPLE[d.owner]) + ", " + d.time + "</p>" +
+      '<div class="pg-prose" style="margin-top:20px"><p>This page collects the decisions, open questions and owners for the topic. Each section links to the projects that carry the work.</p>' +
+      "<p>Comment inline to propose a change. Decisions move to the summary at the top once the owner confirms them in the weekly sync.</p></div></article>");
+  }
+  function reportsPage() {
+    var rows = [["Design", "mc", 14, "2.8 days"], ["Engineering", "jw", 21, "3.6 days"], ["Marketing", "as", 7, "2.1 days"]].map(function (r) {
+      return '<div class="pg-row pg-drop" style="--cols: minmax(0,1.4fr) minmax(0,1.4fr) 92px 108px; --cols-sm: minmax(0,1.4fr) minmax(0,0fr) 92px 108px"><span class="pg-name">' + icon("users") + "<span>" + r[0] + '</span></span><span class="pg-hide-sm">' + person(r[1]) +
+        '</span><span class="pg-num pg-end">' + r[2] + '</span><span class="pg-num pg-end pg-soft">' + r[3] + "</span></div>";
+    }).join("");
+    return scroller('<div class="pg-page" data-width="wide">' +
+      '<h1 class="pg-h1">This week</h1><p class="pg-sub">Nov 30 to Dec 6, all teams</p>' +
+      '<div class="pg-stats">' +
+      '<div class="pg-card pg-stat"><div class="pg-stat-label">Tasks completed</div><div class="pg-stat-value">42</div><div class="pg-stat-note">12% more than last week</div></div>' +
+      '<div class="pg-card pg-stat"><div class="pg-stat-label">Median cycle time</div><div class="pg-stat-value">3.2 days</div><div class="pg-stat-note">0.4 days faster than last week</div></div>' +
+      '<div class="pg-card pg-stat"><div class="pg-stat-label">Open tasks</div><div class="pg-stat-value">118</div><div class="pg-stat-note">9 more than last week</div></div></div>' +
+      '<section class="pg-section pg-table"><h2 class="pg-section-title">By team</h2><div class="pg-head pg-drop" style="--cols: minmax(0,1.4fr) minmax(0,1.4fr) 92px 108px; --cols-sm: minmax(0,1.4fr) minmax(0,0fr) 92px 108px"><span>Team</span><span class="pg-hide-sm">Lead</span><span class="pg-end">Completed</span><span class="pg-end">Cycle time</span></div><div class="pg-list">' + rows + "</div></section>" +
+      "</div>");
+  }
+
+  /* Settings pages: narrow column (forms) or wide (tables). */
+  var SETTINGS_META = {
+    profile: ["Profile", "How you appear to people in Acme LLC.", "narrow"],
+    preferences: ["Preferences", "Appearance and behavior on this device.", "narrow"],
+    notifications: ["Notifications", "Choose what reaches you and where.", "narrow"],
+    general: ["General", "Workspace name, address and defaults.", "narrow"],
+    members: ["Members", "12 people have access to Acme LLC.", "wide"],
+    billing: ["Billing", "Team plan, billed yearly.", "narrow"],
+    integrations: ["Integrations", "Connect Acme LLC to the tools your team already uses.", "wide"]
+  };
+  function setRow(label, desc, control) {
+    return '<div class="pg-set-row"><div class="pg-set-text"><span>' + label + "</span><span>" + desc + "</span></div>" + control + "</div>";
+  }
+  function sw(on, label) {
+    return '<button class="pg-switch" type="button" role="switch" aria-checked="' + on + '" aria-label="' + label + '"></button>';
+  }
+  function input(v, label) {
+    return '<input class="pg-input" value="' + esc(v) + '" aria-label="' + label + '">';
+  }
+  function settingsBody(sub) {
+    var theme = shell ? shell.get().theme : "light";
+    switch (sub) {
+      case "profile":
+        return '<div class="pg-group"><div class="pg-card">' + setRow("Full name", "Shown on comments and assignments.", input("Sam Rivera", "Full name")) +
+          setRow("Email", "Used to sign in and for notifications.", input("sam@acme.example", "Email")) +
+          setRow("Title", "Optional, shown on your profile card.", input("Product lead", "Title")) + "</div></div>";
+      case "preferences":
+        return '<div class="pg-group"><h2 class="pg-group-title">Appearance</h2><div class="pg-card">' +
+          setRow("Theme", "Applies to this browser only.", seg([["light", "Light"], ["dark", "Dark"]], theme, "Theme")) +
+          setRow("Compact lists", "Show more rows on screen.", sw(false, "Compact lists")) + "</div></div>" +
+          '<div class="pg-group"><h2 class="pg-group-title">Behavior</h2><div class="pg-card">' +
+          setRow("Open links in a new tab", "Links in docs and comments.", sw(true, "Open links in a new tab")) +
+          setRow("Start weeks on Monday", "Calendars and timelines.", sw(true, "Start weeks on Monday")) + "</div></div>";
+      case "notifications":
+        return '<div class="pg-group"><div class="pg-card">' + setRow("Mentions", "When someone mentions you.", sw(true, "Mentions")) +
+          setRow("Assignments", "When a task is assigned to you.", sw(true, "Assignments")) +
+          setRow("Status changes", "On projects you lead.", sw(false, "Status changes")) +
+          setRow("Weekly summary", "Every Monday morning by email.", sw(true, "Weekly summary")) + "</div></div>";
+      case "members":
+        var ppl = Object.keys(PEOPLE);
+        var head = '<div class="pg-head pg-drop" style="--cols: minmax(0,1.6fr) minmax(0,1.6fr) minmax(0,.8fr) 108px; --cols-sm: minmax(0,1.6fr) minmax(0,0fr) minmax(0,.8fr) 108px"><span>Name</span><span class="pg-hide-sm">Email</span><span>Role</span><span class="pg-end">Joined</span></div>';
+        var rows = ppl.map(function (k, i) {
+          var mail = PEOPLE[k].split(" ")[0].toLowerCase() + "@acme.example";
+          return '<div class="pg-row pg-drop" style="--cols: minmax(0,1.6fr) minmax(0,1.6fr) minmax(0,.8fr) 108px; --cols-sm: minmax(0,1.6fr) minmax(0,0fr) minmax(0,.8fr) 108px">' + person(k) + '<span class="pg-trunc pg-soft pg-hide-sm">' + mail + '</span><span class="pg-soft">' + (i < 2 ? "Admin" : "Member") + '</span><span class="pg-time">' + ["Mar 2024", "Mar 2024", "May 2024", "Aug 2024", "Jan 2025", "Apr 2025", "Jul 2025", "Oct 2025"][i] + "</span></div>";
+        }).join("");
+        return '<div class="pg-group pg-table" style="margin-top:20px"><div style="display:flex;justify-content:flex-end;margin-bottom:12px"><button class="shl-btn" type="button" data-variant="primary" data-demo="invite">' + icon("plus") + "Invite people</button></div>" + head + '<div class="pg-list">' + rows + "</div></div>";
+      case "billing":
+        return '<div class="pg-group"><div class="pg-card">' + setRow("Team plan", "12 seats, renews on Mar 1.", '<button class="shl-btn" type="button" data-demo="plan">Change plan</button>') +
+          setRow("Payment method", "Card ending in 4242.", '<button class="shl-btn" type="button" data-demo="card">Update</button>') +
+          setRow("Billing email", "Invoices are sent here.", input("finance@acme.example", "Billing email")) + "</div></div>";
+      case "integrations":
+        var items = [["Calendar sync", "Show due dates in your calendar.", true], ["Email to task", "Forward an email to create a task.", true], ["Webhooks", "Send events to your own endpoint.", false], ["Single sign-on", "Use your identity provider to sign in.", false], ["Data export", "Nightly export to cloud storage.", false], ["Chat alerts", "Post project updates to a channel.", true]];
+        return '<div class="pg-stats" style="margin-top:20px">' + items.map(function (it) {
+          return '<div class="pg-card pg-stat"><div style="display:flex;align-items:center;justify-content:space-between;gap:12px"><span style="font-weight:500">' + it[0] + "</span>" + sw(it[2], it[0]) + '</div><div class="pg-stat-note" style="margin-top:4px;font-size:12.5px">' + it[1] + "</div></div>";
+        }).join("") + "</div>";
+      default:
+        return '<div class="pg-group"><h2 class="pg-group-title">Workspace</h2><div class="pg-card">' +
+          setRow("Workspace name", "Shown in the sidebar and in emails.", input("Acme LLC", "Workspace name")) +
+          setRow("Workspace address", "Changing it breaks existing links.", input("acme", "Workspace address")) +
+          setRow("Time zone", "Used for due dates and reports.", input("Europe/Berlin", "Time zone")) + "</div></div>" +
+          '<div class="pg-group"><h2 class="pg-group-title">Defaults</h2><div class="pg-card">' +
+          setRow("Show weekends in timelines", "Applies to every project.", sw(false, "Show weekends in timelines")) +
+          setRow("New members join all teams", "They can leave teams later.", sw(true, "New members join all teams")) + "</div></div>";
+    }
+  }
+  function settingsPage(sub) {
+    var m = SETTINGS_META[sub] || SETTINGS_META.general;
+    var head = '<h1 class="pg-h1">' + m[0] + '</h1><p class="pg-sub">' + m[1] + "</p>" + settingsBody(sub);
+    if (arch() === "top-nav") {
+      var nav = Object.keys(SETTINGS_META).map(function (k) {
+        var icons = { profile: "user", preferences: "sliders", notifications: "bell", general: "building", members: "users", billing: "card", integrations: "blocks" };
+        return '<a class="pg-row" href="#settings/' + k + '" data-nav-id="settings:' + k + '"' + (k === sub ? ' aria-current="page"' : "") + ">" + icon(icons[k]) + "<span>" + SETTINGS_META[k][0] + "</span></a>";
+      }).join("");
+      return scroller('<div class="pg-page" data-width="wide"><div class="pg-settings"><nav class="pg-localnav" aria-label="Settings">' + nav + "</nav><div>" + head + "</div></div></div>");
+    }
+    return scroller('<div class="pg-page" data-width="' + m[2] + '">' + head + "</div>");
+  }
+
+  /* ---- rendering ------------------------------------------------------- */
+  function renderLevel(level) {
+    var html;
+    if (level.kind === "task") html = taskPage(level.key, level.index);
+    else if (level.kind === "project") html = projectPage(level.key);
+    else if (level.kind === "doc") html = docPage(level.key);
+    else html = pageHtml(level.id);
+    body.innerHTML = html;
+    placeThumbs(false);
+    var sc = body.querySelector(".shl-scroll");
+    if (sc) sc.scrollTop = 0;
+    renderPanel();
+  }
+  function pageHtml(id) {
+    var page = id.split(":")[0];
+    var sub = id.split(":")[1] || null;
+    if (page === "home") return homePage(sub);
+    if (page === "inbox") return inboxPage(sub);
+    if (page === "projects") return projectList(sub === "active" || sub === "done" ? sub : ctx.filter);
+    if (page === "team") return projectList("all", sub);
+    if (page === "docs") return docsPage(sub);
+    if (page === "reports") return reportsPage();
+    if (page === "settings") return settingsPage(sub);
+    return homePage();
+  }
+  function top() {
+    return ctx.levels[ctx.levels.length - 1];
+  }
+  function drill(level, label) {
+    ctx.levels.push(level);
+    shell.crumbs.push({ id: level.kind + ":" + level.key, label: label });
+    renderLevel(level);
+  }
+
+  function renderPanel() {
+    var t = top();
+    var key = t && (t.kind === "project" || t.kind === "task") ? t.key : null;
+    if (!key && inspectorMode() && ctx.page === "projects") key = ctx.selected;
+    if (!key && ctx.page === "projects") key = ctx.selected;
+    if (t && t.kind === "task") {
+      var p = project(t.key);
+      var task = tasksOf(t.key)[t.index];
+      panelTitle.textContent = "Task details";
+      panelBody.innerHTML =
+        '<div class="pd-title">' + esc(task[0]) + '</div><div class="pd-sub">' + esc(p.name) + "</div>" +
+        '<dl class="pd-kv"><dt>Status</dt><dd>' + icon(STATUS[task[2]].icon) + STATUS[task[2]].label + "</dd><dt>Assignee</dt><dd>" + av(task[1]) + esc(PEOPLE[task[1]]) +
+        "</dd><dt>Due</dt><dd>" + task[3] + "</dd><dt>Project</dt><dd>" + esc(p.name) + "</dd><dt>Team</dt><dd>" + p.team + "</dd></dl>" +
+        activity(p);
+      return;
+    }
+    if (key) {
+      var pr = project(key);
+      panelTitle.textContent = "Project details";
+      panelBody.innerHTML =
+        '<div class="pd-title">' + esc(pr.name) + '</div><div class="pd-sub">' + pr.team + " team, led by " + esc(PEOPLE[pr.lead]) + "</div>" +
+        '<dl class="pd-kv"><dt>Status</dt><dd>' + icon(STATUS[pr.status].icon) + STATUS[pr.status].label + "</dd><dt>Lead</dt><dd>" + av(pr.lead) + esc(PEOPLE[pr.lead]) +
+        '</dd><dt>Target</dt><dd>' + pr.target + '</dd><dt>Progress</dt><dd class="pg-num">' + pr.done + " of " + pr.total + " tasks</dd><dt>Updated</dt><dd>" + pr.updated + "</dd></dl>" +
+        '<section class="pd-section"><h3>Description</h3><p class="pd-text">' + esc(pr.desc) + "</p>" +
+        (inspectorMode() && (!t || t.kind !== "project") ? '<div class="pd-actions"><button class="shl-btn" type="button" data-open-project="' + pr.key + '">Open project' + icon("arrow-up-right") + "</button></div>" : "") +
+        "</section>" + activity(pr);
+      return;
+    }
+    panelTitle.textContent = "Workspace details";
+    panelBody.innerHTML = '<div class="pd-title">Acme LLC</div><div class="pd-sub">12 members, 20 projects</div>' +
+      '<dl class="pd-kv"><dt>Plan</dt><dd>Team</dd><dt>Open tasks</dt><dd class="pg-num">118</dd><dt>Due this week</dt><dd class="pg-num">14</dd></dl>' + activity(PROJECTS[0]);
+  }
+  function activity(p) {
+    var items = [[p.lead, "moved", "Homepage hero copy to In progress", "2h"], ["sr", "commented on", "Pricing page layout", "5h"], ["jw", "completed", "Image pipeline for case studies", "Dec 2"], ["pn", "created", "Accessibility pass", "Nov 30"]];
+    return '<section class="pd-section pd-activity-section"><h3>Activity</h3><ul class="pd-activity">' + items.map(function (a) {
+      return "<li>" + av(a[0]) + "<span><strong>" + esc(PEOPLE[a[0]]) + "</strong> " + a[1] + " " + esc(a[2]) + '</span><span class="pg-time">' + a[3] + "</span></li>";
+    }).join("") + "</ul></section>";
+  }
+
+  /* ---- shell events ---------------------------------------------------- */
+  root.addEventListener("shell:navigate", function (e) {
+    var d = e.detail;
+    ctx.id = d.id;
+    ctx.page = d.page;
+    ctx.sub = d.sub;
+    if (d.page === "fav") {
+      if (d.sub === "website") {
+        ctx.page = "projects";
+        ctx.levels = [{ kind: "project", key: "website" }];
+      } else ctx.levels = [{ kind: "doc", key: d.sub === "sync" ? "sync" : "roadmap" }];
+    } else ctx.levels = [{ kind: "page", id: d.id }];
+    renderLevel(top());
+  });
+  root.addEventListener("shell:crumb", function (e) {
+    ctx.levels = ctx.levels.slice(0, e.detail.index + 1);
+    renderLevel(top());
+  });
+  root.addEventListener("shell:action", function (e) {
+    if (e.detail.action === "workspace") {
+      var name = e.detail.el.dataset.name;
+      root.querySelectorAll("[data-ws-name]").forEach(function (n) { n.textContent = name; });
+      root.querySelectorAll("#shl-ws-menu .shl-check, [id^='shl-ws-menu'] .shl-check").forEach(function (c) {
+        c.hidden = c.closest("[data-name]").dataset.name !== name;
+      });
+    }
+  });
+
+  body.addEventListener("click", function (e) {
+    var segBtn = e.target.closest(".pg-seg button");
+    if (segBtn) {
+      var group = segBtn.closest(".pg-seg");
+      group.querySelectorAll("button").forEach(function (b) { b.setAttribute("aria-pressed", String(b === segBtn)); });
+      placeThumbs(true);
+      if (group.dataset.seg === "Theme") shell.set({ theme: segBtn.dataset.value });
+      if (group.dataset.seg === "Filter projects") {
+        ctx.filter = segBtn.dataset.value;
+        var html = projectList(ctx.filter);
+        var tmp = document.createElement("div");
+        tmp.innerHTML = html;
+        body.querySelector(".pg-scroll").replaceWith(tmp.querySelector(".pg-scroll"));
+      }
+      return;
+    }
+    var swEl = e.target.closest(".pg-switch");
+    if (swEl) {
+      swEl.setAttribute("aria-checked", String(swEl.getAttribute("aria-checked") !== "true"));
+      return;
+    }
+    var row = e.target.closest("[data-project], [data-task], [data-doc]");
+    if (row && row.tagName === "A") {
+      e.preventDefault();
+      if (row.dataset.project) {
+        var key = row.dataset.project;
+        if (inspectorMode() && e.detail !== 0 && top().kind === "page") {
+          ctx.selected = key;
+          body.querySelectorAll("[data-project]").forEach(function (r) {
+            if (r.dataset.project === key) r.setAttribute("aria-selected", "true");
+            else r.removeAttribute("aria-selected");
+          });
+          renderPanel();
+          if (!shell.get().panel) shell.setPanel(true, { trigger: row });
+          return;
+        }
+        ctx.selected = key;
+        if (top().kind === "page" && ctx.page !== "projects") {
+          ctx.page = "projects";
+        }
+        drill({ kind: "project", key: key }, project(key).name);
+      } else if (row.dataset.task) {
+        var t = top();
+        var pk = t.kind === "project" ? t.key : "website";
+        drill({ kind: "task", key: pk, index: +row.dataset.task }, tasksOf(pk)[+row.dataset.task][0]);
+      } else if (row.dataset.doc) {
+        drill({ kind: "doc", key: row.dataset.doc }, DOCS.filter(function (d) { return d.key === row.dataset.doc; })[0].title);
+      }
+    }
+  });
+  body.addEventListener("dblclick", function (e) {
+    var row = e.target.closest("[data-project]");
+    if (row && inspectorMode() && top().kind === "page") drill({ kind: "project", key: row.dataset.project }, project(row.dataset.project).name);
+  });
+  /* Panel section tabs (shown in the top navigation archetype). */
+  root.querySelector(".shl-panel-tabs").addEventListener("click", function (e) {
+    var tab = e.target.closest("[data-panel-tab]");
+    if (!tab) return;
+    tab.parentElement.querySelectorAll("[data-panel-tab]").forEach(function (t) {
+      var on = t === tab;
+      t.setAttribute("aria-selected", String(on));
+      if (on) t.setAttribute("aria-current", "page"); else t.removeAttribute("aria-current");
+    });
+    panelBody.dataset.tab = tab.dataset.panelTab;
+  });
+  panelBody.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-open-project]");
+    if (b) drill({ kind: "project", key: b.dataset.openProject }, project(b.dataset.openProject).name);
+  });
+
+  /* ---- mount ----------------------------------------------------------- */
+  var lastArch = null;
+  var lastTheme = null;
+  root.addEventListener("shell:change", function (e) {
+    var s = e.detail;
+    if (lastArch && (s.archetype !== lastArch) && ctx.levels.length) {
+      if (s.archetype === "top-nav" || lastArch === "top-nav" || s.archetype === "inspector" || lastArch === "inspector") renderLevel(top());
+    }
+    if (lastTheme && s.theme !== lastTheme && ctx.page === "settings") renderLevel(top());
+    lastArch = s.archetype;
+    lastTheme = s.theme;
+    syncDock(s);
+    syncUrl(s);
+  });
+
+  /* ---- dock (demo switcher; the only place archetype names appear) ---- */
+  var dock = document.querySelector(".dock");
+  var embed = document.documentElement.dataset.embed === "1";
+  if (!embed) root.style.setProperty("--shell-content-clearance", "104px");
+  var STORE = "shell:collapsed";
+  function storedCollapsed() {
+    try { return localStorage.getItem(STORE) === "1"; } catch (e) { return false; }
+  }
+  function switchArch(a) {
+    var prev = shell.get();
+    if (a === prev.archetype) return;
+    var s = { archetype: a };
+    if (a === "rail") s.collapsed = true;
+    else if (prev.archetype === "rail") s.collapsed = storedCollapsed();
+    if (a === "settings") s.nav = "settings";
+    else if (prev.archetype === "settings") s.nav = "app";
+    if (a === "inspector") s.panel = true;
+    else if (prev.archetype === "inspector") s.panel = false;
+    shell.set(s);
+  }
+  var trackUntil = 0;
+  function placeInd() {
+    var on = dock.querySelector(".dock-tab[aria-selected='true']");
+    var ind = dock.querySelector(".dock-ind");
+    if (!on) return;
+    ind.style.width = on.offsetWidth + "px";
+    ind.style.transform = "translateX(" + on.offsetLeft + "px)";
+  }
+  function track() {
+    placeInd();
+    if (performance.now() < trackUntil) requestAnimationFrame(track);
+  }
+  function syncDock(s) {
+    if (!dock) return;
+    dock.querySelectorAll(".dock-tab").forEach(function (t) {
+      t.setAttribute("aria-selected", String(t.dataset.arch === s.archetype));
+    });
+    trackUntil = performance.now() + 320;
+    track();
+    var set = function (k, on) { dock.querySelector("[data-dock='" + k + "']").setAttribute("aria-pressed", String(on)); };
+    set("collapse", s.level === "wide" ? s.collapsed : s.drawer);
+    set("panel", s.panel);
+    set("settings", s.nav === "settings");
+    set("theme", s.theme === "dark");
+  }
+  function syncUrl(s) {
+    var q = new URLSearchParams(location.search);
+    q.set("archetype", s.archetype);
+    if (s.theme === "dark") q.set("theme", "dark"); else q.delete("theme");
+    if (s.collapsed) q.set("collapsed", "1"); else if (s.archetype === "rail") q.set("collapsed", "0"); else q.delete("collapsed");
+    if (s.panel) q.set("panel", "1"); else if (s.archetype === "inspector") q.set("panel", "0"); else q.delete("panel");
+    if (s.nav === "settings" && s.archetype !== "settings") q.set("nav", "settings");
+    else if (s.nav === "app" && s.archetype === "settings") q.set("nav", "app");
+    else q.delete("nav");
+    history.replaceState(null, "", "?" + q.toString());
+  }
+  if (dock) {
+    dock.querySelectorAll(".dock-tab").forEach(function (t) {
+      var name = document.createElement("span");
+      name.className = "dock-name";
+      name.textContent = t.dataset.label;
+      t.appendChild(name);
+      t.setAttribute("aria-label", t.dataset.label);
+    });
+    dock.addEventListener("click", function (e) {
+      var tab = e.target.closest(".dock-tab");
+      if (tab) return switchArch(tab.dataset.arch);
+      var b = e.target.closest("[data-dock]");
+      if (!b) return;
+      var s = shell.get();
+      if (b.dataset.dock === "collapse") shell.toggleNav({ trigger: b });
+      if (b.dataset.dock === "panel") shell.setPanel(!s.panel, { trigger: b });
+      if (b.dataset.dock === "settings") shell.setNav(s.nav === "settings" ? "app" : "settings");
+      if (b.dataset.dock === "theme") shell.set({ theme: s.theme === "dark" ? "light" : "dark" });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return;
+      if (e.target.closest && e.target.closest("input, textarea, [contenteditable='true']")) return;
+      var n = parseInt(e.key, 10);
+      if (n >= 1 && n <= ShellKit.archetypes.length) switchArch(ShellKit.archetypes[n - 1]);
+    });
+    window.addEventListener("resize", placeInd);
+  }
+
+  var startPage = new URLSearchParams(location.search).get("page");
+  shell = ShellKit.mount(root, { start: startPage || "projects" });
+  window.shell = shell;
+  if (dock) {
+    syncDock(shell.get());
+    requestAnimationFrame(function () { requestAnimationFrame(function () { dock.setAttribute("data-ready", ""); }); });
+    if (document.fonts) document.fonts.ready.then(placeInd);
+  }
+})();
+
+</script>
+</body>
+</html>

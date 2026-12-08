@@ -1,0 +1,2234 @@
+/* =========================================================================
+   app-shells kit: shell.css
+
+   One markup, many shells. Archetypes and themes are token sets on the
+   root element ([data-archetype], [data-theme]); the markup never changes.
+   The responsive ladder runs on container queries against .shl-viewport,
+   so a shell responds to its own width, not the browser window. That lets
+   several shells render inline at different sizes on one page.
+
+   Ladder (container width of .shl-viewport):
+     wide    >= 1000px  full sidebar (collapsible to a 48px rail)
+     medium  720-999px  rail; the toggle opens the full nav over the content
+     narrow  560-719px  nav becomes a drawer opened by a header button
+     phone   < 560px    bottom tab bar plus the drawer
+   Panels push the content at >= 1100px and overlay below that.
+
+   Root state (set by shell.js, readable by audits):
+     data-archetype  classic | inset | rail | two-tier |
+                     top-nav | inspector | settings | mobile
+     data-theme      light | dark
+     data-collapsed  sidebar collapsed to the rail (wide level)
+     data-panel      right panel open
+     data-drawer     nav drawer open (medium, narrow, phone)
+     data-nav        "settings" when the settings nav is active
+     data-ready      set after first paint; transitions are off before it
+     data-instant    set for one frame on keyboard toggles, archetype switches
+                     and breakpoint resets; no transitions
+     data-drawer-geo narrow drawer keeps its open geometry while sliding out
+     data-side-snap  one frame without side transitions (geometry snaps)
+   ========================================================================= */
+
+
+/* 1. Token map ===========================================================
+   Remap these to the host design system, for example
+     .shl { --shell-line: var(--border); --shell-radius: var(--radius-md); }
+   Everything below reads only these tokens. */
+
+.shl {
+  /* Type */
+  --shell-font: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --shell-text: 13px;
+  --shell-text-nav: 13.5px;
+  --shell-weight: 425;
+  --shell-weight-medium: 500;
+  --shell-weight-strong: 600;
+
+  /* Content surfaces and ink */
+  --shell-ink: #1a1a1a;
+  --shell-ink-soft: #5e5e5e;
+  --shell-ink-muted: #737373;
+  --shell-ink-faint: #a3a3a3;
+  --shell-surface: #ffffff;
+  --shell-surface-hover: #f7f7f7;
+  --shell-surface-2: #f4f4f4;
+  --shell-surface-3: #efefef;
+  --shell-canvas: #f0f0f0;
+  --shell-accent: #1a1a1a;
+  --shell-accent-hover: #2e2e2e;
+  --shell-accent-ink: #ffffff;
+  --shell-field-hover: #fcfcfc;
+
+  /* Chrome (sidebar, rail, canvas around an inset frame) */
+  --shell-chrome: #f9f9f9;
+  --shell-chrome-ink: #1a1a1a;
+  --shell-chrome-ink-soft: #5e5e5e;
+  --shell-chrome-ink-muted: #737373;
+  --shell-chrome-hover: color-mix(in srgb, #1a1a1a 5%, transparent);
+  --shell-chrome-active: color-mix(in srgb, #1a1a1a 7%, transparent);
+  --shell-chrome-active-ink: #111111;
+  --shell-chrome-line: rgba(0, 0, 0, 0.1);
+  --shell-chrome-field: #ffffff;
+  --shell-chrome-field-hover: #fcfcfc;
+  --shell-chrome-field-ring: var(--shell-shadow-card);
+  --shell-chrome-mark: #141414;
+  --shell-chrome-mark-ink: #ffffff;
+  --shell-chrome-kbd: #ffffff;
+  --shell-chrome-kbd-ink: #737373;
+  --shell-chrome-kbd-ring: 0 0 0 0.5px rgba(0, 0, 0, 0.1);
+  --shell-chrome-thumb: #dcdcdc;
+  --shell-chrome-thumb-hover: #c6c6c6;
+
+  /* Lines: one token for every structural divider */
+  --shell-line: rgba(0, 0, 0, 0.1);
+  --shell-line-w: 0.5px;
+  --shell-side-line: var(--shell-line);
+  --shell-rail-line: var(--shell-chrome-line);
+
+  /* Scrollbars (content surfaces) */
+  --shell-thumb: #dcdcdc;
+  --shell-thumb-hover: #c6c6c6;
+  --shell-scrollbar: 7px; /* 5px thumb + 2px clear edge */
+
+  /* Shadows */
+  --shell-shadow-card:
+    0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.02),
+    0 0 0 0.5px var(--shell-line);
+  --shell-shadow-float:
+    0 0 0 0.5px var(--shell-line), 0 1px 2px rgba(0, 0, 0, 0.04),
+    0 4px 12px -4px rgba(0, 0, 0, 0.06), 0 12px 28px -12px rgba(0, 0, 0, 0.08);
+  --shell-shadow-menu:
+    0 0 0 0.5px rgba(0, 0, 0, 0.08), 0 1px 1px rgba(0, 0, 0, 0.04),
+    0 2px 4px rgba(0, 0, 0, 0.04), 0 10px 20px rgba(0, 0, 0, 0.05),
+    0 20px 60px rgba(29, 29, 29, 0.04);
+  --shell-focus: #1a1a1a;
+  --shell-scrim: rgba(10, 10, 10, 0.18);
+
+  /* Tooltip */
+  --shell-tip-bg: rgba(29, 29, 29, 0.78);
+  --shell-tip-ink: #ffffff;
+  --shell-tip-kbd: rgba(255, 255, 255, 0.16);
+
+  /* Radius (concentric: outer = inner + padding) */
+  --shell-radius: 8px;
+  --shell-radius-sm: 5px;
+  --shell-radius-mark: 6px;
+  --shell-radius-menu: 12px;   /* 8 item radius + 4 padding */
+  --shell-radius-dialog: 14px;
+  --shell-frame-radius: 0px;
+  --shell-panel-radius: 12px;
+
+  /* Geometry. Icon axis: icons are centred at x = 24px in every state.
+     Rail = 2 x axis. Expanded rows start at 8 with 8 padding, so a 16px
+     icon spans 16..32. Collapsed squares are 30px at x = 9 (equal 9px
+     insets in the 48px rail). Marks and avatars are 32px squares at 8. */
+  --shell-nav-w: 244px;
+  --shell-rail-w: 48px;
+  --shell-context-w: 220px;
+  --shell-row-h: 30px;
+  --shell-mark-row-h: 32px;
+  --shell-header-h: 48px;
+  --shell-tabs-h: 40px;
+  --shell-gutter: 0px;
+  --shell-frame-shadow: 0 0 0 0 transparent;
+  --shell-frame-ring: transparent; /* hairline around an inset frame, drawn inside it */
+  --shell-panel-w: 420px;
+  --shell-panel-inset: 5px;
+  --shell-inspector-w: 360px;
+  --shell-tabbar-h: 56px;
+  --shell-page-pad: 40px;
+  --shell-settings-narrow: 1024px;
+  --shell-settings-wide: 1440px;
+  --shell-content-clearance: 0px; /* bottom room for a floating dock */
+
+  /* Motion */
+  --shell-ease: cubic-bezier(0.22, 1, 0.36, 1);
+  --shell-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --shell-ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --shell-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+  --shell-dur-hover: 150ms;
+  --shell-dur-collapse: 260ms;
+  --shell-dur-label: 180ms;
+  --shell-dur-panel-in: 340ms;
+  --shell-dur-panel-out: 220ms;
+  --shell-dur-swap: 240ms;
+  --shell-dur-slide: 320ms;
+  --shell-dur-morph: 320ms;
+  --shell-dur-menu-in: 160ms;
+  --shell-dur-menu-out: 100ms;
+  --shell-dur-text: 150ms;
+  --shell-dur-icon: 160ms;
+  --shell-dur-glide: 160ms;
+  --shell-swap-shift: 12px;
+  --shell-nudge: 4px;
+  --shell-press: 0.99;
+
+  /* Layers */
+  --shell-z-header: 1;
+  --shell-z-panel: 20;
+  --shell-z-tabbar: 25;
+  --shell-z-side: 30;
+  --shell-z-scrim: 35;
+  --shell-z-drawer: 40;
+  --shell-z-layer: 90;
+}
+
+
+/* 2. Archetype token sets ============================================== */
+
+/* Inset family: white content card wrapped by the chrome on three sides. */
+.shl:is([data-archetype="inset"], [data-archetype="rail"], [data-archetype="two-tier"]) {
+  --shell-gutter: 4px;
+  --shell-frame-radius: 10px;
+  /* Soft shadow outside, hairline ring inside the frame (see .shl-frame::after):
+     an outer ring would sit on the sidebar's edge and be painted over. */
+  --shell-frame-shadow: 0 1px 2px rgba(0, 0, 0, 0.05), 0 2px 4px rgba(0, 0, 0, 0.02);
+  --shell-frame-ring: var(--shell-line);
+  --shell-panel-radius: 10px;
+  --shell-panel-inset: 4px;
+  --shell-side-line: transparent;
+}
+
+/* Dark theme: content and chrome both dark. Lines lighten, shadows become
+   hairlines, greys stay neutral. */
+.shl[data-theme="dark"] {
+  color-scheme: dark;
+  --shell-ink: #ededed;
+  --shell-ink-soft: #b0b0b0;
+  --shell-ink-muted: #8f8f8f;
+  --shell-ink-faint: #5c5c5c;
+  --shell-surface: #171717;
+  --shell-surface-hover: #1d1d1d;
+  --shell-surface-2: #212121;
+  --shell-surface-3: #262626;
+  --shell-canvas: #0a0a0a;
+  --shell-accent: #ededed;
+  --shell-accent-hover: #ffffff;
+  --shell-accent-ink: #111111;
+  --shell-field-hover: #1c1c1c;
+  --shell-chrome: #0f0f0f;
+  --shell-chrome-ink: #ededed;
+  --shell-chrome-ink-soft: #9a9a9a;
+  --shell-chrome-ink-muted: #858585;
+  --shell-chrome-hover: rgba(255, 255, 255, 0.05);
+  --shell-chrome-active: rgba(255, 255, 255, 0.09);
+  --shell-chrome-active-ink: #ffffff;
+  --shell-chrome-line: rgba(255, 255, 255, 0.1);
+  --shell-chrome-field: rgba(255, 255, 255, 0.04);
+  --shell-chrome-field-hover: rgba(255, 255, 255, 0.07);
+  --shell-chrome-field-ring: 0 0 0 0.5px rgba(255, 255, 255, 0.1);
+  --shell-chrome-mark: #2a2a2a;
+  --shell-chrome-kbd: rgba(255, 255, 255, 0.1);
+  --shell-chrome-kbd-ink: #d4d4d4;
+  --shell-chrome-kbd-ring: none;
+  --shell-chrome-thumb: rgba(255, 255, 255, 0.14);
+  --shell-chrome-thumb-hover: rgba(255, 255, 255, 0.24);
+  --shell-line: rgba(255, 255, 255, 0.1);
+  --shell-thumb: rgba(255, 255, 255, 0.14);
+  --shell-thumb-hover: rgba(255, 255, 255, 0.24);
+  --shell-shadow-card: 0 0 0 0.5px var(--shell-line);
+  --shell-shadow-float:
+    0 0 0 0.5px var(--shell-line), 0 8px 24px -8px rgba(0, 0, 0, 0.5);
+  --shell-shadow-menu:
+    0 0 0 0.5px var(--shell-line), 0 12px 32px -8px rgba(0, 0, 0, 0.6);
+  --shell-focus: #ededed;
+  --shell-scrim: rgba(0, 0, 0, 0.45);
+  --shell-tip-bg: rgba(64, 64, 64, 0.82);
+}
+.shl[data-theme="dark"]:is([data-archetype="inset"], [data-archetype="rail"], [data-archetype="two-tier"]) {
+  --shell-frame-shadow: 0 0 0 0 transparent;
+}
+
+
+/* 3. Root, viewport, first-paint guard ================================== */
+
+.shl {
+  position: relative;
+  container: shl-host / inline-size;
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--shell-chrome);
+  color: var(--shell-ink);
+  font-family: var(--shell-font);
+  font-size: var(--shell-text);
+  font-weight: var(--shell-weight);
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  text-rendering: optimizeLegibility;
+  font-feature-settings: "cv11", "ss01";
+  -webkit-tap-highlight-color: transparent;
+}
+.shl[data-page] {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 100dvh;
+}
+.shl[data-archetype="mobile"] {
+  background: var(--shell-canvas);
+}
+/* Resets use :where() so every component class wins over them. */
+:where(.shl) *,
+:where(.shl) *::before,
+:where(.shl) *::after {
+  box-sizing: border-box;
+}
+:where(.shl) :where(button, input) {
+  font: inherit;
+  color: inherit;
+  letter-spacing: inherit;
+}
+:where(.shl) :where(button) {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: inherit;
+}
+:where(.shl) :where(a) {
+  color: inherit;
+  text-decoration: none;
+}
+:where(.shl) :where(ol, ul, dl, dd) {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.shl) :where(h1, h2, h3, p) {
+  margin: 0;
+  font-size: inherit;
+  font-weight: inherit;
+}
+:where(.shl) :where(:focus) {
+  outline: none;
+}
+
+/* Nothing animates before the first paint or on keyboard toggles. */
+.shl:not([data-ready]) *,
+.shl:not([data-ready]) *::before,
+.shl:not([data-ready]) *::after,
+.shl[data-instant] *,
+.shl[data-instant] *::before,
+.shl[data-instant] *::after,
+.shl[data-resizing] .shl-slot,
+.shl[data-resizing] .shl-panel,
+.shl[data-side-snap] .shl-side,
+.shl[data-side-snap] .shl-side * {
+  transition: none !important;
+  animation: none !important;
+}
+
+.shl-viewport {
+  position: relative;
+  container: shl / inline-size;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+}
+
+/* Phone preview when the mobile archetype renders in a wide host. */
+@container shl-host (width >= 560px) {
+  .shl[data-archetype="mobile"] .shl-viewport {
+    width: 390px;
+    height: min(844px, calc(100% - 48px - var(--shell-content-clearance)));
+    margin: 24px auto 0;
+    border-radius: 28px;
+    box-shadow: var(--shell-shadow-float), 0 0 0 6px color-mix(in srgb, var(--shell-ink) 6%, transparent);
+  }
+}
+
+.shl-app {
+  /* Level and mode, readable from JS and audits via getComputedStyle. */
+  --shl-level: wide;
+  --shl-panel-mode: overlay;
+  /* --shl-rail: 0 expanded nav geometry, 1 rail geometry (rows morph).
+     --shl-slot: 0 nav takes its open width in flow, 1 rail width. */
+  --shl-rail: 0;
+  --shl-slot: 0;
+  --shl-side-open: var(--shell-nav-w);
+  --shl-side-closed: var(--shell-rail-w);
+  --shl-box-x: 0px;
+  --shl-box-w: calc(var(--shell-nav-w) - var(--shl-rail) * (var(--shell-nav-w) - var(--shell-rail-w)));
+  --shl-panel-inset: var(--shell-panel-inset);
+  --shl-panel-top: var(--shl-panel-inset);
+  --shl-panel-w: min(var(--shell-panel-w), 100cqw - 2 * var(--shl-panel-inset));
+  --shl-push: 0px;
+  --shl-push-head: 0px;
+
+  position: relative;
+  display: flex;
+  width: 100%;
+  height: 100%;
+  background: var(--shell-chrome);
+  color: var(--shell-chrome-ink);
+}
+.shl[data-ready] .shl-app {
+  transition: background-color var(--shell-dur-morph) var(--shell-ease-in-out),
+    color var(--shell-dur-morph) var(--shell-ease-in-out);
+}
+.shl[data-collapsed] .shl-app {
+  --shl-rail: 1;
+  --shl-slot: 1;
+}
+.shl[data-archetype="two-tier"] .shl-app {
+  --shl-side-open: calc(var(--shell-rail-w) + var(--shell-context-w));
+  --shl-box-x: var(--shell-rail-w);
+  --shl-box-w: calc(var(--shell-context-w) * (1 - var(--shl-rail)));
+  --shl-box-o: calc(1 - var(--shl-rail));
+}
+/* Two-tier: the context list keeps its geometry and fades as it closes. */
+.shl[data-archetype="two-tier"] .shl-navbox {
+  --shl-rail: 0;
+  opacity: var(--shl-box-o, 1);
+}
+.shl[data-archetype="top-nav"] .shl-app {
+  --shl-side-open: 0px;
+  --shl-side-closed: 0px;
+  --shl-box-w: 0px;
+}
+
+.shl-skip {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 200;
+  display: inline-flex;
+  align-items: center;
+  height: 32px;
+  padding: 1px 12px 0;
+  border-radius: var(--shell-radius);
+  background: var(--shell-accent);
+  color: var(--shell-accent-ink);
+  font-weight: var(--shell-weight-medium);
+  text-decoration: none;
+  opacity: 0;
+  transform: translateY(-48px);
+}
+.shl-skip:focus-visible {
+  opacity: 1;
+  transform: none;
+}
+
+
+/* 4. Scroll regions ======================================================
+   Only the nav list, the content scroller and the panel body scroll.
+   5px thumb, 2px clear of the edge, 4px track margin, gutter reserved. */
+
+.shl-scroll {
+  --shl-thumb: var(--shell-thumb);
+  --shl-thumb-hover: var(--shell-thumb-hover);
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-gutter: stable;
+}
+.shl-side .shl-scroll {
+  --shl-thumb: var(--shell-chrome-thumb);
+  --shl-thumb-hover: var(--shell-chrome-thumb-hover);
+}
+.shl-scroll::-webkit-scrollbar {
+  width: var(--shell-scrollbar);
+  height: var(--shell-scrollbar);
+}
+.shl-scroll::-webkit-scrollbar-track {
+  margin: max(4px, var(--shell-frame-radius)) 0;
+  background: transparent;
+}
+.shl-scroll::-webkit-scrollbar-thumb {
+  border-right: 2px solid transparent;
+  border-radius: 999px;
+  background: var(--shl-thumb) padding-box;
+}
+.shl-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--shl-thumb-hover) padding-box;
+}
+@supports not selector(::-webkit-scrollbar) {
+  .shl-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: var(--shl-thumb) transparent;
+  }
+}
+
+
+/* 5. Dividers ============================================================
+   Every structural line is a [data-shell="divider"] element drawn with one
+   token: --shell-line-w of --shell-line (or the chrome line on chrome). */
+
+.shl-line {
+  position: absolute;
+  pointer-events: none;
+  border: 0 solid var(--shell-line);
+}
+.shl-line[data-axis="x"] {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--shell-line-w);
+  border-top-width: var(--shell-line-w);
+}
+.shl-line[data-axis="y"] {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--shell-line-w);
+  border-left-width: var(--shell-line-w);
+}
+
+
+/* 6. Side: nav slot, rail, nav box, views =============================== */
+
+.shl-side {
+  position: relative;
+  z-index: var(--shell-z-side);
+  flex: none;
+  width: calc(var(--shl-side-open) - var(--shl-slot) * (var(--shl-side-open) - var(--shl-side-closed)));
+  height: 100%;
+  background: var(--shell-chrome);
+  color: var(--shell-chrome-ink);
+}
+.shl[data-ready] .shl-side {
+  transition: width var(--shell-dur-collapse) var(--shell-ease-out),
+    background-color var(--shell-dur-morph) var(--shell-ease-in-out),
+    visibility 0s;
+}
+.shl[data-archetype="top-nav"] .shl-side {
+  visibility: hidden;
+}
+.shl[data-ready][data-archetype="top-nav"] .shl-side {
+  transition: width var(--shell-dur-collapse) var(--shell-ease-out),
+    visibility 0s linear var(--shell-dur-collapse);
+}
+
+/* Two-tier rail of areas. Rows inside always use rail geometry. */
+.shl-rail {
+  --shl-rail: 1;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: none;
+  flex-direction: column;
+  width: var(--shell-rail-w);
+  background: var(--shell-chrome);
+}
+.shl[data-archetype="two-tier"] .shl-rail {
+  display: flex;
+}
+.shl-rail > .shl-line {
+  border-color: var(--shell-rail-line);
+}
+.shl-rail-list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 0;
+  padding: 0 8px;
+}
+.shl-rail-foot {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px;
+}
+
+.shl-navbox {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--shl-box-x);
+  width: var(--shl-box-w);
+  overflow: hidden;
+  background: var(--shell-chrome);
+}
+.shl[data-ready] .shl-navbox {
+  transition: width var(--shell-dur-collapse) var(--shell-ease-out),
+    left var(--shell-dur-collapse) var(--shell-ease-out),
+    box-shadow var(--shell-dur-collapse) var(--shell-ease-out),
+    opacity var(--shell-dur-label) var(--shell-ease-out),
+    background-color var(--shell-dur-morph) var(--shell-ease-in-out),
+    transform var(--shell-dur-collapse) var(--shell-ease-out);
+}
+/* Coming back from the drawer level the rail slides in with the content
+   edge (the narrow level translates it out). */
+.shl[data-ready] .shl-rail {
+  transition: transform var(--shell-dur-collapse) var(--shell-ease-out);
+}
+.shl-navbox > .shl-line {
+  z-index: 2;
+  border-color: var(--shell-side-line);
+}
+.shl[data-ready] .shl-navbox > .shl-line {
+  transition: border-color var(--shell-dur-morph) var(--shell-ease-in-out);
+}
+
+/* Views: app nav, settings nav, two-tier area lists. All stay mounted and
+   cross-fade; only the list slides. Head row and search hold still. */
+.shl-view {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--shell-dur-swap) var(--shell-ease-out),
+    visibility 0s linear var(--shell-dur-swap);
+}
+.shl[data-archetype="two-tier"] .shl-view {
+  width: var(--shell-context-w);
+}
+.shl-view[data-active] {
+  opacity: 1;
+  visibility: inherit;
+  transition: opacity var(--shell-dur-swap) var(--shell-ease-out), visibility 0s;
+}
+.shl-slide {
+  display: flex;
+  flex-direction: column;
+  transition: transform var(--shell-dur-slide) var(--shell-ease-out);
+}
+.shl-view[data-pos="before"] .shl-slide {
+  transform: translateX(calc(-1 * var(--shell-swap-shift)));
+}
+.shl-view[data-pos="after"] .shl-slide {
+  transform: translateX(var(--shell-swap-shift));
+}
+.shl-view[data-active] .shl-slide {
+  transform: none;
+}
+
+.shl-view-head {
+  flex: none;
+  /* gutter + 8 + 32 + 8 = gutter + header height: the workspace row is
+     centred on the content header row and the band bottoms align. */
+  padding: calc(var(--shell-gutter) + 8px) 8px 8px;
+  transition: padding var(--shell-dur-collapse) var(--shell-ease-out);
+}
+.shl[data-drawer] .shl-navbox .shl-view-head {
+  padding-right: 44px;
+}
+.shl-drawer-close {
+  position: absolute;
+  top: calc(var(--shell-gutter) + 10px);
+  right: 8px;
+  z-index: 3;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out), visibility 0s linear var(--shell-dur-label);
+}
+.shl-icon-btn.shl-drawer-close {
+  position: absolute;
+  color: var(--shell-chrome-ink-muted);
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-icon-btn.shl-drawer-close:hover {
+    background: var(--shell-chrome-hover);
+    color: var(--shell-chrome-ink);
+  }
+}
+.shl[data-drawer] .shl-drawer-close {
+  opacity: 1;
+  visibility: visible;
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out), visibility 0s;
+}
+.shl-view-title {
+  display: flex;
+  align-items: center;
+  height: var(--shell-mark-row-h);
+  padding: 0 8px;
+  overflow: hidden;
+  color: var(--shell-chrome-ink);
+  font-size: 14px;
+  font-weight: var(--shell-weight-strong);
+  white-space: nowrap;
+}
+
+.shl-searchwrap {
+  flex: none;
+  padding: 0 8px 6px;
+}
+
+.shl-list {
+  flex: 1;
+  min-height: 0;
+  /* 1px + the 7px gutter on the right = the 8px on the left. */
+  padding: 4px 1px 8px 8px;
+}
+.shl-list .shl-slide {
+  gap: var(--shell-row-gap, 1px);
+}
+
+.shl-foot {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 8px;
+}
+.shl-foot > .shl-line {
+  top: 0;
+  bottom: auto;
+  border-color: var(--shell-chrome-line);
+}
+/* The account is its own block, not a nav row: a divider separates it
+   with equal space on both sides, the same 7.5px that sits between the
+   foot's top divider and its first row (8px padding minus the 0.5px line). */
+.shl-foot-rule {
+  flex: none;
+  height: 0;
+  margin: 6.5px -8px; /* + the 1px row gap on each side */
+  border-top: var(--shell-line-w) solid var(--shell-chrome-line);
+}
+
+
+/* 7. Nav rows ============================================================
+   One geometry for both states. Width, margin and padding are driven by
+   --shl-rail, so the icon stays at x = 16..32 (centre 24) at every frame
+   of the collapse: margin-left grows 0 -> 1px while padding-left shrinks
+   8 -> 7px, same duration, same curve. Only labels fade. */
+
+.shl-row {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - var(--shl-rail) * (100% - var(--shell-row-h)));
+  height: var(--shell-row-h);
+  margin-left: calc(var(--shl-rail) * 1px);
+  padding: 0 10px 0 calc(8px - var(--shl-rail) * 1px);
+  overflow: hidden;
+  border-radius: var(--shell-radius);
+  color: var(--shell-chrome-ink-soft);
+  font-size: var(--shell-text-nav);
+  white-space: nowrap;
+  text-decoration: none;
+  user-select: none;
+  transition: color var(--shell-dur-hover) var(--shell-ease),
+    background-color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease),
+    width var(--shell-dur-collapse) var(--shell-ease-out),
+    margin var(--shell-dur-collapse) var(--shell-ease-out),
+    padding var(--shell-dur-collapse) var(--shell-ease-out);
+}
+.shl-row[aria-current="page"] {
+  background: var(--shell-chrome-active);
+  color: var(--shell-chrome-active-ink);
+  font-weight: var(--shell-weight-medium);
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-row:not([aria-current="page"]):hover {
+    background: var(--shell-chrome-hover);
+    color: var(--shell-chrome-ink);
+  }
+}
+.shl-row:active {
+  background: var(--shell-chrome-active);
+}
+.shl-row:focus-visible {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--shell-chrome-ink) 55%, transparent);
+}
+
+/* Tall rows (Back to app) share the 32px geometry of the workspace row. */
+.shl-row--tall {
+  width: 100%;
+  height: var(--shell-mark-row-h);
+  margin-left: 0;
+  padding-left: 8px;
+}
+
+.shl-ico {
+  display: grid;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.shl-ico > svg {
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 16px;
+  transition: opacity var(--shell-dur-icon) var(--shell-ease),
+    filter var(--shell-dur-icon) var(--shell-ease);
+}
+/* Outline to filled cross-fade on the active item. */
+.shl-ico > .shl-ico-on,
+[aria-current="page"] .shl-ico > .shl-ico-off {
+  opacity: 0;
+  filter: blur(1px);
+}
+[aria-current="page"] .shl-ico > .shl-ico-on {
+  opacity: 1;
+  filter: none;
+}
+.shl svg {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  overflow: visible;
+}
+
+/* Filled marks (team tiles, logos) are 14px centred in the 16px slot. */
+.shl-tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin: 0 1px;
+  border-radius: 4px;
+  background: var(--shl-tile, #1a1a1a);
+  color: #ffffff;
+  /* 8.25px Inter has a 6px cap height: 4px of ink clearance on both sides
+     of the 14px tile, on whole pixels. */
+  font-size: 8.25px;
+  font-weight: var(--shell-weight-strong);
+  line-height: 1;
+}
+
+/* Glyphs in boxes (tiles, avatars, key chips, count badges) are centred on
+   their ink, not on the line box: trim the line box to cap height and
+   alphabetic baseline, so place-items: center centres the capitals. The
+   fallback nudges the line box down by the measured difference. */
+:is(.shl-tile, .shl-avatar, .shl-kbd, .shl-badge) {
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+}
+@supports not (text-box: trim-both cap alphabetic) {
+  :is(.shl-tile, .shl-avatar, .shl-kbd, .shl-badge) {
+    padding-top: 0.08em;
+  }
+}
+
+.shl-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+  opacity: calc(1 - var(--shl-rail));
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out);
+}
+.shl-trail {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 3px;
+  margin-left: auto;
+  color: var(--shell-chrome-ink-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  opacity: calc(1 - var(--shl-rail));
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out);
+}
+.shl-trail > svg {
+  width: 14px;
+  height: 14px;
+}
+
+/* Groups: label keeps its height in both states and becomes a hairline in
+   the rail. The body collapses with grid rows; its clip box gets an inner
+   bleed so active pills, rings and shadows are never cut. */
+.shl-group {
+  display: flex;
+  flex-direction: column;
+  margin-top: 14px;
+}
+/* A group that opens the list (settings "Account") shares the top edge and
+   the height of the first nav row (app "Home"). Later groups keep the 14px. */
+.shl-slide > .shl-group:first-child {
+  margin-top: 0;
+}
+.shl-slide > .shl-group:first-child > .shl-group-label {
+  height: var(--shell-row-h);
+}
+.shl-group-label {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 26px;
+  padding: 0 10px 0 8px;
+  border-radius: var(--shell-radius);
+  color: var(--shell-chrome-ink-muted);
+  font-size: 12px;
+  font-weight: var(--shell-weight-medium);
+  white-space: nowrap;
+  transition: color var(--shell-dur-hover) var(--shell-ease),
+    background-color var(--shell-dur-hover) var(--shell-ease);
+}
+.shl-group-label > * {
+  opacity: calc(1 - var(--shl-rail));
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out);
+}
+.shl-group-label > svg {
+  order: 1;
+  width: 12px;
+  height: 12px;
+  margin-left: 2px;
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out),
+    transform 200ms var(--shell-ease);
+}
+.shl-group[data-closed] .shl-group-label > svg {
+  transform: rotate(-90deg);
+}
+.shl-group-label::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 8px;
+  right: 8px;
+  border-top: var(--shell-line-w) solid var(--shell-chrome-line);
+  opacity: var(--shl-rail);
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out);
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-group-label:hover {
+    background: var(--shell-chrome-hover);
+    color: var(--shell-chrome-ink);
+  }
+}
+.shl-group-label:active {
+  background: var(--shell-chrome-active);
+}
+.shl-group-label:focus-visible {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--shell-chrome-ink) 55%, transparent);
+}
+.shl-group-body {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 220ms var(--shell-ease);
+}
+.shl-group[data-closed] .shl-group-body {
+  grid-template-rows: 0fr;
+}
+.shl-group-body > div {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0 -4px -4px;
+  padding: 2px 4px 4px;
+}
+.shl-group-body > div > * {
+  transition: opacity var(--shell-dur-label) var(--shell-ease-out),
+    color var(--shell-dur-hover) var(--shell-ease),
+    background-color var(--shell-dur-hover) var(--shell-ease),
+    width var(--shell-dur-collapse) var(--shell-ease-out),
+    margin var(--shell-dur-collapse) var(--shell-ease-out),
+    padding var(--shell-dur-collapse) var(--shell-ease-out);
+}
+.shl-group[data-closed] .shl-group-body > div > * {
+  opacity: 0;
+}
+
+
+/* 8. Anchors: workspace switcher, search, user ========================== */
+
+.shl-ws {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--shell-mark-row-h);
+  padding: 0 4px;
+  overflow: hidden;
+  border-radius: var(--shell-radius);
+  color: var(--shell-chrome-ink);
+  font-size: 14px;
+  font-weight: var(--shell-weight-strong);
+  white-space: nowrap;
+  transition: background-color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+.shl-ws .shl-trail {
+  color: var(--shell-chrome-ink-muted);
+}
+.shl-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: var(--shell-radius-mark);
+  background: var(--shell-chrome-mark);
+  color: var(--shell-chrome-mark-ink);
+  box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.14);
+}
+.shl-mark > svg {
+  width: 14px;
+  height: 14px;
+  stroke-width: 2;
+}
+
+.shl-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  /* Anchor: left and top edges hold. Expanded it is one row tall (30px);
+     in the rail it becomes a 32px square at x = 8 like the workspace mark
+     and avatar. The negative bottom margin absorbs the 2px growth so
+     nothing below moves. */
+  width: calc(100% - var(--shl-rail) * (100% - var(--shell-mark-row-h)));
+  height: calc(var(--shell-row-h) + var(--shl-rail) * (var(--shell-mark-row-h) - var(--shell-row-h)));
+  margin-bottom: calc(var(--shl-rail) * (var(--shell-row-h) - var(--shell-mark-row-h)));
+  /* 6px right inset = (30 - 18) / 2: the chips sit equidistant right,
+     top and bottom. */
+  padding: 0 6px 0 8px;
+  overflow: hidden;
+  border-radius: var(--shell-radius);
+  background: var(--shell-chrome-field);
+  color: var(--shell-chrome-ink-soft);
+  box-shadow: var(--shell-chrome-field-ring);
+  white-space: nowrap;
+  transition: background-color var(--shell-dur-hover) var(--shell-ease),
+    color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease),
+    width var(--shell-dur-collapse) var(--shell-ease-out),
+    height var(--shell-dur-collapse) var(--shell-ease-out),
+    margin var(--shell-dur-collapse) var(--shell-ease-out);
+}
+.shl-search > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+.shl-search .shl-trail {
+  gap: 3px;
+}
+.shl-search .shl-kbd {
+  background: var(--shell-chrome-kbd);
+  color: var(--shell-chrome-kbd-ink);
+  box-shadow: var(--shell-chrome-kbd-ring);
+}
+
+.shl-user {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: var(--shell-mark-row-h);
+  padding: 0 4px;
+  overflow: hidden;
+  border-radius: var(--shell-radius);
+  white-space: nowrap;
+  transition: background-color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+.shl-user-lines {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.2;
+}
+.shl-user-lines > span:first-child {
+  color: var(--shell-chrome-ink);
+  font-weight: var(--shell-weight-medium);
+}
+.shl-user-lines > span:last-child {
+  color: var(--shell-chrome-ink-muted);
+  font-size: 11.5px;
+}
+.shl-avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--shell-chrome-ink) 12%, var(--shell-chrome));
+  color: var(--shell-chrome-ink);
+  /* 11px Inter: 8px cap height, 8px clearance in the 24px circle. */
+  font-size: 11px;
+  font-weight: var(--shell-weight-strong);
+  letter-spacing: 0.01em;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .shl-ws:hover,
+  .shl-user:hover {
+    background: var(--shell-chrome-hover);
+  }
+  .shl-search:hover {
+    background: var(--shell-chrome-field-hover);
+    color: var(--shell-chrome-ink);
+  }
+}
+.shl-ws:active,
+.shl-user:active,
+.shl-ws[aria-expanded="true"] {
+  background: var(--shell-chrome-active);
+}
+.shl-search:active {
+  background: var(--shell-chrome-field-hover);
+}
+.shl-ws:focus-visible,
+.shl-user:focus-visible {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--shell-chrome-ink) 55%, transparent);
+}
+.shl-search:focus-visible {
+  box-shadow: var(--shell-chrome-field-ring),
+    inset 0 0 0 1.5px color-mix(in srgb, var(--shell-chrome-ink) 55%, transparent);
+}
+
+.shl-kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: var(--shell-radius-sm);
+  background: var(--shell-surface);
+  color: var(--shell-ink-muted);
+  box-shadow: 0 0 0 0.5px var(--shell-line);
+  font-family: inherit;
+  font-size: 11px;
+  font-weight: var(--shell-weight-medium);
+  line-height: 1;
+}
+
+/* Minimal chrome: drop optional detail for small figures. */
+.shl[data-chrome="minimal"] [data-detail] {
+  display: none !important;
+}
+
+
+/* 9. Main, frame, header ================================================= */
+
+/* Rail geometry belongs to the nav only. */
+.shl-main,
+.shl-tabbar,
+.shl-layers {
+  --shl-rail: 0;
+}
+.shl-main {
+  position: relative;
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  padding: var(--shell-gutter);
+}
+/* A rail's icon is centered between the screen edge and the content frame.
+   An extra gutter on the content side would leave more space on the right
+   than on the left, so the rail archetype drops that side of the gutter. */
+.shl[data-archetype="rail"] .shl-main,
+.shl[data-collapsed][data-archetype="inset"] .shl-main {
+  padding-left: 0;
+}
+.shl[data-ready] .shl-main {
+  transition: padding var(--shell-dur-morph) var(--shell-ease-in-out);
+}
+
+.shl-frame {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border-radius: var(--shell-frame-radius);
+  background: var(--shell-surface);
+  color: var(--shell-ink);
+  box-shadow: var(--shell-frame-shadow);
+}
+.shl[data-ready] .shl-frame {
+  transition: border-radius var(--shell-dur-morph) var(--shell-ease-in-out),
+    box-shadow var(--shell-dur-morph) var(--shell-ease-in-out),
+    background-color var(--shell-dur-morph) var(--shell-ease-in-out);
+}
+/* The frame's hairline is drawn inside its own box, above the header, so
+   no neighbour (the sidebar sits flush against the left edge) can cover it. */
+.shl-frame::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--shell-z-header) + 1);
+  border-radius: inherit;
+  box-shadow: inset 0 0 0 var(--shell-line-w) var(--shell-frame-ring);
+  pointer-events: none;
+}
+.shl[data-ready] .shl-frame::after {
+  transition: box-shadow var(--shell-dur-morph) var(--shell-ease-in-out);
+}
+
+.shl-header {
+  position: relative;
+  z-index: var(--shell-z-header);
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  background: var(--shell-surface);
+}
+.shl-header-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--shell-header-h);
+  padding: 0 calc(12px + var(--shl-push-head)) 0 12px;
+  transition: padding-right var(--shell-dur-panel-out) var(--shell-ease-out);
+}
+.shl[data-panel] .shl-header-row {
+  transition: padding-right var(--shell-dur-panel-in) var(--shell-ease-drawer);
+}
+.shl-header > .shl-line {
+  z-index: 1;
+}
+.shl-hactions {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+/* Header toggle shows a menu glyph when the nav is a drawer. */
+/* Both glyphs stay stacked in the button and cross-fade, so crossing the
+   drawer breakpoint never swaps the icon with a hard cut. */
+.shl-icon-btn > :is(.shl-g-side, .shl-g-menu) {
+  transition: opacity var(--shell-dur-icon) var(--shell-ease),
+    filter var(--shell-dur-icon) var(--shell-ease);
+}
+.shl-icon-btn > .shl-g-menu {
+  opacity: 0;
+  filter: blur(1px);
+}
+.shl-ws--top,
+.shl-hsearch,
+.shl-icon-btn.shl-hsearch-btn,
+.shl-tabs {
+  display: none;
+}
+.shl[data-archetype="top-nav"] [data-shell="toggle-nav"]:not(.shl-tabbar-item) {
+  display: none;
+}
+
+/* Breadcrumbs: ancestors are buttons in muted ink, the current crumb is
+   ink. One weight for every crumb so a colour change never shifts width. */
+.shl-crumbs {
+  display: flex;
+  min-width: 0;
+  margin-left: 2px;
+  font-size: 14px;
+}
+.shl-crumbs > ol {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+}
+.shl-crumb {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  transition: opacity var(--shell-dur-text) var(--shell-ease),
+    transform var(--shell-dur-text) var(--shell-ease),
+    filter var(--shell-dur-text) var(--shell-ease);
+}
+.shl-crumb[data-enter],
+.shl-crumb[data-leave] {
+  opacity: 0;
+  transform: translateX(calc(-1 * var(--shell-nudge)));
+  filter: blur(2px);
+}
+.shl-crumb-sep {
+  flex: none;
+  padding: 0 6px;
+  color: var(--shell-ink-faint);
+}
+.shl-crumb-item {
+  display: inline-grid;
+  min-width: 0;
+  padding: 2px 4px;
+  margin: 0 -4px;
+  border-radius: 6px;
+  color: var(--shell-ink-muted);
+  font-weight: 450;
+  white-space: nowrap;
+  transition: color 200ms var(--shell-ease),
+    background-color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+.shl-crumb-item > span {
+  grid-area: 1 / 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  transition: opacity var(--shell-dur-text) var(--shell-ease),
+    transform var(--shell-dur-text) var(--shell-ease),
+    filter var(--shell-dur-text) var(--shell-ease);
+}
+/* Text swap: the old label exits up, the new one enters from below. */
+.shl-crumb-item > span[data-out] {
+  opacity: 0;
+  transform: translateY(calc(-1 * var(--shell-nudge)));
+  filter: blur(2px);
+}
+.shl-crumb-item > span[data-in] {
+  opacity: 0;
+  transform: translateY(var(--shell-nudge));
+  filter: blur(2px);
+}
+.shl-crumb-item[aria-current="page"] {
+  color: var(--shell-ink);
+  cursor: default;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-crumb-item:not([aria-current]):hover {
+    color: var(--shell-ink);
+  }
+}
+.shl-crumb-item:not([aria-current]):active {
+  background: var(--shell-surface-2);
+}
+.shl-crumb-item:focus-visible {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--shell-focus) 55%, transparent);
+}
+.shl-icon-btn.shl-crumb-back {
+  display: none;
+  margin-right: 2px;
+}
+
+/* Header controls */
+.shl-icon-btn {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--shell-radius);
+  color: var(--shell-ink-muted);
+  transition: background-color var(--shell-dur-hover) var(--shell-ease),
+    color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease),
+    transform var(--shell-dur-icon) var(--shell-ease-out);
+}
+.shl-icon-btn > svg {
+  grid-area: 1 / 1;
+  width: 16px;
+  height: 16px;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-icon-btn:hover {
+    background: var(--shell-surface-2);
+    color: var(--shell-ink);
+  }
+}
+.shl-icon-btn:active,
+.shl-icon-btn[aria-haspopup][aria-expanded="true"] {
+  background: var(--shell-surface-3);
+  color: var(--shell-ink);
+}
+
+.shl-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 28px;
+  /* Label ink is centred. Do not pad the top: that pushes Previous and Next down. */
+  padding: 0 10px;
+  line-height: 1;
+  text-box: trim-both cap alphabetic;
+  border-radius: var(--shell-radius);
+  background: var(--shell-surface);
+  color: var(--shell-ink);
+  box-shadow: var(--shell-shadow-card);
+  font-weight: var(--shell-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color var(--shell-dur-hover) var(--shell-ease),
+    color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease),
+    transform var(--shell-dur-icon) var(--shell-ease-out);
+}
+.shl-btn > svg {
+  width: 14px;
+  height: 14px;
+}
+.shl-btn[data-variant="primary"] {
+  background: var(--shell-accent);
+  color: var(--shell-accent-ink);
+  box-shadow: none;
+}
+.shl-btn[data-variant="secondary"] {
+  background: var(--shell-surface-3);
+  color: var(--shell-ink-soft);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-btn:hover {
+    background: var(--shell-field-hover);
+  }
+  .shl-btn[data-variant="primary"]:hover {
+    background: var(--shell-accent-hover);
+  }
+  .shl-btn[data-variant="secondary"]:hover {
+    color: var(--shell-ink);
+  }
+}
+
+/* Press: buttons only. Never nav rows, tabs, menus, lists or tables. */
+.shl :is(.shl-btn, .shl-icon-btn):active:not(:disabled) {
+  transform: scale(var(--shell-press));
+}
+.shl :is(.shl-btn, .shl-icon-btn):focus-visible {
+  box-shadow: 0 0 0 1.5px color-mix(in srgb, var(--shell-focus) 55%, transparent);
+}
+
+/* Compact header search (top-nav) */
+.shl-hsearch {
+  width: 200px;
+  height: 28px;
+  margin-left: 0;
+  padding-left: 8px;
+  padding-right: 5px;
+  background: var(--shell-surface);
+  color: var(--shell-ink-muted);
+  box-shadow: var(--shell-shadow-card);
+}
+.shl-hsearch .shl-kbd {
+  background: var(--shell-surface-2);
+  color: var(--shell-ink-muted);
+  box-shadow: none;
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-hsearch:hover {
+    background: var(--shell-field-hover);
+    color: var(--shell-ink);
+  }
+}
+
+/* Top navigation tabs with one sliding pill. */
+.shl-tabs {
+  position: relative;
+  align-items: center;
+  gap: 2px;
+  height: var(--shell-tabs-h);
+  padding: 0 8px 4px;
+}
+.shl-tab {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  height: 30px;
+  padding: 0 10px;
+  border-radius: var(--shell-radius);
+  color: var(--shell-ink-soft);
+  font-size: var(--shell-text-nav);
+  white-space: nowrap;
+  transition: color var(--shell-dur-hover) var(--shell-ease),
+    background-color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+.shl-tab[aria-current="page"] {
+  color: var(--shell-ink);
+  font-weight: var(--shell-weight-medium);
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-tab:not([aria-current="page"]):hover {
+    background: var(--shell-surface-hover);
+    color: var(--shell-ink);
+  }
+}
+.shl-tab:not([aria-current="page"]):active {
+  background: var(--shell-surface-2);
+}
+.shl-tab:focus-visible {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--shell-focus) 55%, transparent);
+}
+.shl-tab-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 30px;
+  border-radius: var(--shell-radius);
+  background: var(--shell-surface-2);
+  pointer-events: none;
+  transition: transform 260ms var(--shell-ease), width 260ms var(--shell-ease);
+}
+
+.shl[data-archetype="top-nav"] :is(.shl-ws--top, .shl-hsearch) {
+  display: flex;
+}
+.shl[data-archetype="top-nav"] .shl-tabs {
+  display: flex;
+}
+.shl-ws--top {
+  width: auto;
+  max-width: 220px;
+  padding-right: 6px;
+  color: var(--shell-ink);
+}
+.shl-ws--top .shl-mark {
+  background: var(--shell-accent);
+  color: var(--shell-accent-ink);
+}
+@media (hover: hover) and (pointer: fine) {
+  .shl-ws--top:hover {
+    background: var(--shell-surface-2);
+  }
+}
+.shl-ws--top:active,
+.shl-ws--top[aria-expanded="true"] {
+  background: var(--shell-surface-3);
+}
+.shl[data-archetype="top-nav"] .shl-ws--top + .shl-crumbs::before {
+  content: "/";
+  align-self: center;
+  padding: 0 8px 0 4px;
+  color: var(--shell-ink-faint);
+}
+
+
+/* 10. Content body ======================================================= */
+
+.shl-body {
+  position: relative;
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  /* Floating panels above the push threshold: the content region itself
+     gives way, with the panel's curve and duration. */
+  margin-right: var(--shl-push);
+  transition: margin-right var(--shell-dur-panel-out) var(--shell-ease-out);
+}
+.shl[data-panel] .shl-body {
+  transition: margin-right var(--shell-dur-panel-in) var(--shell-ease-drawer);
+}
+.shl-body > .shl-scroll {
+  flex: 1;
+  min-height: 0;
+}
+.shl-toolbar {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  height: var(--shell-header-h);
+  padding: 0 12px;
+}
+
+
+/* 11. Right panel ========================================================
+   Overlay (default, and every archetype below 1100px): a floating card
+   that slides in from the right. Its header height is
+   gutter + header height - inset, so its divider shares the y of the
+   content header divider. Push modes live in the >= 1100px query. */
+
+.shl-slot {
+  position: static;
+  flex: none;
+  width: 0;
+}
+.shl-panel {
+  position: absolute;
+  top: var(--shl-panel-top);
+  right: var(--shl-panel-inset);
+  bottom: var(--shl-panel-inset);
+  z-index: var(--shell-z-panel);
+  display: flex;
+  flex-direction: column;
+  width: var(--shl-panel-w);
+  overflow: hidden;
+  border-radius: var(--shell-panel-radius);
+  /* Outside the content frame: reset ink and surface explicitly. */
+  background: var(--shell-surface);
+  color: var(--shell-ink);
+  box-shadow: var(--shell-shadow-float);
+  transform: translateX(calc(100% + var(--shl-panel-inset) + 24px));
+  visibility: hidden;
+  transition: transform var(--shell-dur-panel-out) var(--shell-ease-out),
+    visibility 0s linear var(--shell-dur-panel-out);
+}
+.shl[data-panel] .shl-panel {
+  transform: none;
+  visibility: visible;
+  transition: transform var(--shell-dur-panel-in) var(--shell-ease-drawer), visibility 0s;
+}
+.shl-panel > .shl-line[data-axis="y"] {
+  display: none;
+  right: auto;
+  left: 0;
+  z-index: 2;
+}
+.shl-panel-head {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  height: calc(var(--shell-gutter) + var(--shell-header-h) - var(--shl-panel-inset));
+  padding: 0 10px 0 16px;
+  font-size: var(--shell-text-nav);
+  font-weight: var(--shell-weight-medium);
+}
+.shl-panel-tabs {
+  position: relative;
+  display: none;
+  align-items: center;
+  gap: 2px;
+  height: var(--shell-tabs-h);
+  padding: 0 8px 4px;
+}
+/* Top navigation: the panel header mirrors the two header rows, so the
+   panel divider shares the header divider's y. */
+.shl[data-archetype="top-nav"] .shl-panel-head {
+  flex-wrap: wrap;
+  align-content: flex-start;
+  height: calc(var(--shell-gutter) + var(--shell-header-h) + var(--shell-tabs-h) - var(--shl-panel-inset));
+  padding: 0;
+}
+.shl[data-archetype="top-nav"] .shl-panel-head > :is(.shl-panel-title, .shl-icon-btn) {
+  height: calc(var(--shell-header-h) - var(--shl-panel-inset));
+  display: flex;
+  align-items: center;
+}
+.shl[data-archetype="top-nav"] .shl-panel-head > .shl-panel-title {
+  flex: 1 1 0;
+  padding-left: 16px;
+}
+.shl[data-archetype="top-nav"] .shl-panel-head > .shl-icon-btn {
+  display: grid;
+  height: 28px;
+  margin: calc((var(--shell-header-h) - var(--shl-panel-inset) - 28px) / 2) 10px 0 0;
+}
+.shl[data-archetype="top-nav"] .shl-panel-tabs {
+  display: flex;
+  flex-basis: 100%;
+}
+.shl-panel-head > .shl-panel-title {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.shl-panel-body {
+  flex: 1;
+  min-height: 0;
+  /* Right padding + 7px gutter = left padding. */
+  padding: 16px 9px 20px 16px;
+}
+.shl-resize {
+  display: none;
+}
+
+
+/* 12. Tab bar, scrim, layers ============================================ */
+
+.shl-tabbar {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: var(--shell-z-tabbar);
+  display: none;
+  grid-template-columns: repeat(5, 1fr);
+  height: calc(var(--shell-tabbar-h) + env(safe-area-inset-bottom, 0px));
+  padding: 0 4px env(safe-area-inset-bottom, 0px);
+  background: var(--shell-surface);
+  color: var(--shell-ink);
+}
+.shl-tabbar > .shl-line {
+  top: 0;
+  bottom: auto;
+}
+.shl-tabbar-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-width: 0;
+  min-height: 44px;
+  border-radius: var(--shell-radius);
+  color: var(--shell-ink-muted);
+  font-size: 10.5px;
+  font-weight: var(--shell-weight-medium);
+  transition: color var(--shell-dur-hover) var(--shell-ease),
+    box-shadow var(--shell-dur-hover) var(--shell-ease);
+}
+.shl-tabbar-item .shl-ico,
+.shl-tabbar-item .shl-ico > svg,
+.shl-tabbar-item > svg {
+  width: 20px;
+  height: 20px;
+}
+.shl-tabbar-item[aria-current="page"] {
+  color: var(--shell-ink);
+}
+.shl-tabbar-item:active {
+  color: var(--shell-ink);
+}
+.shl-tabbar-item:focus-visible {
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--shell-focus) 55%, transparent);
+}
+
+.shl-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: var(--shell-z-scrim);
+  background: var(--shell-scrim);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--shell-dur-panel-out) var(--shell-ease-out);
+}
+
+.shl-layers {
+  position: absolute;
+  inset: 0;
+  z-index: var(--shell-z-layer);
+  pointer-events: none;
+}
+
+/* Shared tooltip: one instance glides between triggers. */
+.shl-tip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  overflow: hidden;
+  border-radius: 6px;
+  background: var(--shell-tip-bg);
+  color: var(--shell-tip-ink);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  font-size: 11px;
+  font-weight: var(--shell-weight-medium);
+  line-height: 1.25;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  filter: blur(2px);
+  transform: var(--shl-tip-from, translateX(-4px));
+  transition: opacity 120ms var(--shell-ease), filter 120ms var(--shell-ease),
+    transform 120ms var(--shell-ease),
+    translate var(--shell-dur-glide) var(--shell-ease),
+    width var(--shell-dur-glide) var(--shell-ease);
+}
+.shl-tip[data-side="bottom"] {
+  --shl-tip-from: translateY(-4px);
+}
+.shl-tip[data-up] {
+  opacity: 1;
+  filter: none;
+  transform: none;
+}
+.shl-tip[data-hold] {
+  transition: opacity 120ms var(--shell-ease), filter 120ms var(--shell-ease),
+    transform 120ms var(--shell-ease);
+}
+.shl-tip-inner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 6px;
+}
+.shl-tip .shl-kbd {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 3px;
+  border-radius: 4px;
+  background: var(--shell-tip-kbd);
+  color: inherit;
+  box-shadow: none;
+  font-size: 10.5px;
+}
+
+/* Menus (workspace switcher) */
+.shl-menu {
+  position: absolute;
+  top: 0;
+  left: 0;
+  min-width: 232px;
+  padding: 4px;
+  border-radius: var(--shell-radius-menu);
+  background: var(--shell-surface);
+  color: var(--shell-ink);
+  box-shadow: var(--shell-shadow-menu);
+  font-size: var(--shell-text);
+  opacity: 0;
+  visibility: hidden;
+  transform: scale(0.96);
+  transform-origin: top left;
+  transition: opacity var(--shell-dur-menu-out) var(--shell-ease),
+    transform var(--shell-dur-menu-out) var(--shell-ease),
+    visibility 0s linear var(--shell-dur-menu-out);
+}
+.shl-menu[data-open] {
+  opacity: 1;
+  visibility: visible;
+  transform: none;
+  pointer-events: auto;
+  transition: opacity var(--shell-dur-menu-in) var(--shell-ease),
+    transform var(--shell-dur-menu-in) var(--shell-ease), visibility 0s;
+}
+.shl-menu-label {
+  padding: 6px 8px 4px;
+  color: var(--shell-ink-muted);
+  font-size: 12px;
+  font-weight: var(--shell-weight-medium);
+}
+.shl-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--shell-radius);
+  color: var(--shell-ink);
+  white-space: nowrap;
+  transition: background-color var(--shell-dur-hover) var(--shell-ease);
+}
+.shl-menu-item > svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--shell-ink-muted);
+}
+.shl-menu-item .shl-mark {
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: var(--shell-accent);
+  color: var(--shell-accent-ink);
+  font-size: 10px;
+  font-weight: var(--shell-weight-strong);
+}
+.shl-menu-item .shl-check {
+  margin-left: auto;
+  color: var(--shell-ink);
+}
+.shl-menu-item:is(:hover, :focus-visible) {
+  background: var(--shell-surface-2);
+}
+.shl-menu-item:active {
+  background: var(--shell-surface-3);
+}
+.shl-menu-sep {
+  margin: 4px -4px;
+  border-top: var(--shell-line-w) solid var(--shell-line);
+}
+
+/* Search dialog */
+.shl-backdrop {
+  position: absolute;
+  inset: 0;
+  background: var(--shell-scrim);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 150ms var(--shell-ease), visibility 0s linear 150ms;
+}
+.shl-dialog {
+  position: absolute;
+  top: min(14%, 120px);
+  left: 50%;
+  display: flex;
+  flex-direction: column;
+  width: min(560px, calc(100% - 32px));
+  max-height: min(420px, calc(100% - 64px));
+  overflow: hidden;
+  border-radius: var(--shell-radius-dialog);
+  background: var(--shell-surface);
+  color: var(--shell-ink);
+  box-shadow: var(--shell-shadow-menu);
+  opacity: 0;
+  visibility: hidden;
+  transform: translateX(-50%) scale(0.97);
+  transform-origin: 50% 0;
+  transition: opacity 150ms var(--shell-ease), transform 150ms var(--shell-ease),
+    visibility 0s linear 150ms;
+}
+.shl-dialog[data-open],
+.shl-backdrop[data-open] {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transition: opacity 250ms var(--shell-ease), transform 250ms var(--shell-ease), visibility 0s;
+}
+.shl-dialog[data-open] {
+  transform: translateX(-50%);
+}
+.shl-dialog-input {
+  position: relative;
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 14px;
+}
+.shl-dialog-input > svg {
+  width: 16px;
+  height: 16px;
+  color: var(--shell-ink-muted);
+}
+.shl-dialog-input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  font-size: 14px;
+  outline: none;
+}
+.shl-dialog-input input::placeholder {
+  color: var(--shell-ink-muted);
+}
+.shl-dialog-list {
+  padding: 4px 0 4px 4px;
+}
+.shl-dialog-group {
+  padding: 6px 8px 4px;
+  color: var(--shell-ink-muted);
+  font-size: 12px;
+  font-weight: var(--shell-weight-medium);
+}
+.shl-dialog-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 8px;
+  border-radius: var(--shell-radius);
+  cursor: pointer;
+}
+.shl-dialog-item > .shl-ico {
+  color: var(--shell-ink-muted);
+}
+.shl-dialog-item > .shl-ico .shl-ico-on {
+  display: none;
+}
+.shl-dialog-item[aria-selected="true"] {
+  background: var(--shell-surface-2);
+}
+.shl-dialog-item .shl-dialog-hint {
+  margin-left: auto;
+  color: var(--shell-ink-muted);
+  font-size: 12px;
+}
+.shl-dialog-empty {
+  padding: 16px 8px 20px;
+  color: var(--shell-ink-muted);
+}
+
+
+/* 13. Responsive ladder =================================================
+   Push threshold and levels. Breakpoints cannot read custom properties,
+   so change the numbers here when the host needs other thresholds. */
+
+/* Push above 1100px: the content makes room for the panel. */
+@container shl (width >= 1100px) {
+  .shl-app {
+    --shl-panel-mode: push;
+    --shl-panel-w: clamp(320px, 30cqw, var(--shell-panel-w));
+  }
+  /* Floating panels pad the content (classic family). */
+  .shl[data-panel]:is([data-archetype="classic"], [data-archetype="settings"]) .shl-app {
+    --shl-push: calc(var(--shl-panel-w) + var(--shl-panel-inset));
+    --shl-push-head: calc(var(--shl-panel-w) + var(--shl-panel-inset));
+  }
+  .shl[data-panel][data-archetype="top-nav"] .shl-app {
+    --shl-push: calc(var(--shl-panel-w) + var(--shl-panel-inset));
+    --shl-push-head: calc(var(--shl-panel-w) + var(--shl-panel-inset));
+  }
+
+  /* Card panel (inset family): a second card that pushes the frame and
+     travels with its edge. The slot width animates; the panel is pinned
+     to the slot's left edge. */
+  .shl:is([data-archetype="inset"], [data-archetype="rail"], [data-archetype="two-tier"]) .shl-app {
+    --shl-panel-inset: var(--shell-gutter);
+  }
+  .shl:is([data-archetype="inset"], [data-archetype="rail"], [data-archetype="two-tier"]) .shl-slot,
+  .shl[data-archetype="inspector"] .shl-slot {
+    position: relative;
+    width: 0;
+    margin-left: 0;
+    transition: width var(--shell-dur-panel-out) var(--shell-ease-out),
+      margin-left var(--shell-dur-panel-out) var(--shell-ease-out);
+  }
+  .shl[data-panel]:is([data-archetype="inset"], [data-archetype="rail"], [data-archetype="two-tier"]) .shl-slot {
+    width: var(--shl-panel-w);
+    margin-left: var(--shell-gutter);
+    transition: width var(--shell-dur-panel-in) var(--shell-ease-drawer),
+      margin-left var(--shell-dur-panel-in) var(--shell-ease-drawer);
+  }
+  .shl:is([data-archetype="inset"], [data-archetype="rail"], [data-archetype="two-tier"]) .shl-panel,
+  .shl[data-archetype="inspector"] .shl-panel {
+    top: 0;
+    right: auto;
+    bottom: 0;
+    left: 0;
+    transform: none;
+    border-radius: var(--shell-frame-radius);
+    box-shadow: var(--shell-frame-shadow), 0 0 0 var(--shell-line-w) var(--shell-frame-ring);
+  }
+
+  /* Pane (inspector): an in-flow third pane with a 0.5px divider and a
+     resize handle. It does not close on outside click. */
+  .shl[data-archetype="inspector"] .shl-app {
+    --shl-panel-mode: pane;
+    --shl-panel-inset: 0px;
+    --shl-panel-w: var(--shell-inspector-w);
+  }
+  .shl[data-panel][data-archetype="inspector"] .shl-slot {
+    width: var(--shl-panel-w);
+    transition: width var(--shell-dur-panel-in) var(--shell-ease-drawer);
+  }
+  .shl[data-archetype="inspector"] .shl-panel {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  .shl[data-archetype="inspector"] .shl-panel > .shl-line[data-axis="y"] {
+    display: block;
+  }
+  .shl[data-archetype="inspector"] .shl-resize {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: -4px;
+    z-index: calc(var(--shell-z-panel) + 1);
+    display: block;
+    width: 8px;
+    cursor: col-resize;
+    touch-action: none;
+  }
+  .shl[data-archetype="inspector"]:not([data-panel]) .shl-resize {
+    display: none;
+  }
+  .shl-resize::after {
+    content: "";
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    left: 3px;
+    width: 2px;
+    border-radius: 2px;
+    background: color-mix(in srgb, var(--shell-ink) 22%, transparent);
+    opacity: 0;
+    transition: opacity var(--shell-dur-hover) var(--shell-ease);
+  }
+  .shl-resize:is(:hover, :focus-visible, [data-active])::after {
+    opacity: 1;
+  }
+}
+
+/* Medium: the nav is a rail; the toggle opens the full nav over the
+   content without moving the content. */
+@container shl (width < 1000px) {
+  .shl .shl-app,
+  .shl[data-collapsed] .shl-app {
+    --shl-level: medium;
+    --shl-rail: 1;
+    --shl-slot: 1;
+  }
+  .shl[data-drawer] .shl-app {
+    --shl-rail: 0;
+  }
+  .shl[data-drawer] .shl-navbox {
+    box-shadow: var(--shell-shadow-float);
+  }
+  .shl[data-drawer]:not([data-archetype="two-tier"]) .shl-navbox > .shl-line {
+    border-color: transparent;
+  }
+  .shl[data-archetype="top-nav"] .shl-hsearch {
+    display: none;
+  }
+  .shl[data-archetype="top-nav"] .shl-icon-btn.shl-hsearch-btn {
+    display: grid;
+  }
+}
+
+/* Narrow: the nav becomes a drawer. Crossing from the rail is one move:
+   the side keeps its place in the flow and its width goes to 0, while the
+   rail (still in rail geometry) slides out by its own width, so its right
+   edge travels with the content edge. The drawer is the same nav box,
+   translated in over the content. It never passes through the full
+   sidebar on the way. */
+@container shl (width < 720px) {
+  .shl .shl-app,
+  .shl[data-collapsed] .shl-app,
+  .shl[data-drawer] .shl-app {
+    --shl-level: narrow;
+    --shl-rail: 1;
+    --shl-slot: 1;
+    --shell-gutter: 0px;
+    --shell-frame-radius: 0px;
+    --shell-frame-ring: transparent;
+    --shl-panel-inset: 6px;
+    --shl-panel-top: 6px;
+  }
+  /* Open geometry: set while the drawer is open and while it slides out. */
+  .shl:is([data-drawer], [data-drawer-geo]) .shl-app {
+    --shl-rail: 0;
+    /* About 164px on a phone and about 244px at the top of this step: an 80px span, not a collapse to a sliver. */
+    --shl-box-w: clamp(164px, calc(24cqw + 70px), var(--shell-nav-w));
+  }
+  .shl[data-archetype="top-nav"] .shl-app {
+    --shl-side-open: var(--shell-nav-w);
+    --shl-box-w: var(--shell-nav-w);
+  }
+  .shl[data-archetype="top-nav"]:is([data-drawer], [data-drawer-geo]) .shl-app {
+    --shl-box-w: clamp(164px, calc(24cqw + 70px), var(--shell-nav-w));
+  }
+  .shl[data-archetype="top-nav"] .shl-panel-head {
+    flex-wrap: nowrap;
+    height: calc(var(--shell-gutter) + var(--shell-header-h) - var(--shl-panel-inset));
+    padding: 0 10px 0 16px;
+  }
+  .shl[data-archetype="top-nav"] .shl-panel-head > :is(.shl-panel-title, .shl-icon-btn) {
+    height: auto;
+    margin: 0;
+    padding-left: 0;
+  }
+  .shl[data-archetype="top-nav"] .shl-panel-head > .shl-icon-btn {
+    height: 28px;
+  }
+  .shl[data-archetype="top-nav"] .shl-panel-tabs {
+    display: none;
+  }
+  .shl .shl-side {
+    z-index: var(--shell-z-drawer);
+    width: 0;
+    visibility: hidden;
+  }
+  .shl[data-ready] .shl-side,
+  .shl[data-ready][data-archetype="top-nav"] .shl-side {
+    transition: width var(--shell-dur-collapse) var(--shell-ease-out),
+      visibility 0s linear var(--shell-dur-collapse);
+  }
+  .shl[data-drawer] .shl-side {
+    visibility: visible;
+  }
+  .shl[data-ready][data-drawer] .shl-side {
+    transition: width var(--shell-dur-collapse) var(--shell-ease-out),
+      visibility 0s;
+  }
+  /* Rail and nav box move as one unit by the width they currently take. */
+  .shl .shl-side > :is(.shl-rail, .shl-navbox) {
+    transform: translateX(calc(-1 * (var(--shl-box-x) + var(--shl-box-w))));
+  }
+  .shl .shl-navbox {
+    max-width: calc(100cqw - 48px - var(--shl-box-x));
+  }
+  .shl[data-drawer] .shl-side > :is(.shl-rail, .shl-navbox) {
+    transform: none;
+  }
+  .shl[data-ready] .shl-side > .shl-rail {
+    transition: transform var(--shell-dur-collapse) var(--shell-ease-out);
+  }
+  .shl[data-ready] .shl-side > .shl-navbox {
+    transition: width var(--shell-dur-collapse) var(--shell-ease-out),
+      left var(--shell-dur-collapse) var(--shell-ease-out),
+      opacity var(--shell-dur-label) var(--shell-ease-out),
+      background-color var(--shell-dur-morph) var(--shell-ease-in-out),
+      transform var(--shell-dur-collapse) var(--shell-ease-out);
+  }
+  .shl[data-ready][data-drawer] .shl-side > .shl-rail {
+    transition: transform var(--shell-dur-panel-in) var(--shell-ease-drawer);
+  }
+  .shl[data-ready][data-drawer] .shl-side > .shl-navbox {
+    transition: width var(--shell-dur-collapse) var(--shell-ease-out),
+      left var(--shell-dur-collapse) var(--shell-ease-out),
+      opacity var(--shell-dur-label) var(--shell-ease-out),
+      background-color var(--shell-dur-morph) var(--shell-ease-in-out),
+      transform var(--shell-dur-panel-in) var(--shell-ease-drawer);
+  }
+  .shl[data-drawer] .shl-scrim {
+    opacity: 1;
+    pointer-events: auto;
+    transition-duration: var(--shell-dur-panel-in);
+  }
+  .shl-icon-btn > .shl-g-side {
+    opacity: 0;
+    filter: blur(1px);
+  }
+  .shl-icon-btn > .shl-g-menu {
+    opacity: 1;
+    filter: none;
+  }
+  .shl[data-archetype="top-nav"] [data-shell="toggle-nav"]:not(.shl-tabbar-item) {
+    display: grid;
+  }
+  .shl[data-archetype="top-nav"] :is(.shl-tabs, .shl-ws--top, .shl-hsearch) {
+    display: none;
+  }
+  .shl .shl-icon-btn.shl-hsearch-btn {
+    display: grid;
+  }
+  .shl[data-archetype="top-nav"] .shl-ws--top + .shl-crumbs::before {
+    content: none !important;
+  }
+}
+
+/* Phone: bottom tab bar, current crumb only, full-width panel sheet. */
+@container shl (width < 560px) {
+  .shl .shl-app,
+  .shl[data-collapsed] .shl-app,
+  .shl[data-drawer] .shl-app {
+    --shl-level: phone;
+  }
+  .shl-tabbar {
+    display: grid;
+  }
+  .shl-main {
+    padding-bottom: calc(var(--shell-tabbar-h) + env(safe-area-inset-bottom, 0px));
+  }
+  .shl[data-page] .shl-header {
+    padding-top: env(safe-area-inset-top, 0px);
+  }
+  .shl-crumbs li:not(:last-child) {
+    display: none;
+  }
+  .shl-crumbs li:last-child .shl-crumb-sep {
+    display: none;
+  }
+  .shl-crumbs:is([data-depth="2"], [data-depth="3"], [data-depth="4"]) .shl-icon-btn.shl-crumb-back {
+    display: grid;
+  }
+  .shl [data-hide="phone"] {
+    display: none;
+  }
+}
+
+
+/* 14. Reduced motion: keep fades, drop movement ========================= */
+
+@media (prefers-reduced-motion: reduce) {
+  .shl {
+    --shell-dur-collapse: 0ms;
+    --shell-dur-panel-in: 0ms;
+    --shell-dur-panel-out: 0ms;
+    --shell-dur-slide: 0ms;
+    --shell-dur-morph: 0ms;
+    --shell-dur-glide: 0ms;
+    --shell-swap-shift: 0px;
+    --shell-nudge: 0px;
+    --shell-press: 1;
+  }
+  .shl .shl-tab-pill {
+    transition: none;
+  }
+}
+
+/* Panel section tabs: static active fill (the header tabs use the pill). */
+.shl-panel-tabs .shl-tab[aria-current="page"] {
+  background: var(--shell-surface-2);
+}
+
+/* Filled marks on dark chrome: flip the neutral tones so they stay visible. */
+.shl[data-theme="dark"] .shl-side .shl-tile {
+  filter: invert(1);
+}

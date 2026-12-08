@@ -1,0 +1,44 @@
+# App Shells
+
+An agent skill for building the frame of a web app: sidebars and rails, headers and breadcrumbs, right panels and inspectors, settings navigation, resizable panes, tab bars, and side-by-side prototypes of several shell directions.
+
+It gives the agent eight laws that can be measured (fixed anchors, one line, nothing clipped, one scroll owner, quiet motion, content owns the width, chrome never leaks, reachable), a workflow with gates, eight archetypes, a runnable reference kit and an audit script that checks the result in a real browser.
+
+## Install
+
+```
+npx skills add kvnkld/skills --skill app-shells
+```
+
+Or copy this folder into your agent's skills directory (for Claude Code `~/.claude/skills/app-shells`, for Codex `~/.codex/skills/app-shells`).
+
+Then ask for something like:
+
+> Build the app shell for our project tool: Home, Inbox, Projects, Docs, Settings. Collapsible sidebar, breadcrumbs, a details panel for the selected project, and it has to work on phones.
+
+## What is inside
+
+| Path | What it is |
+|---|---|
+| `SKILL.md` | The laws, the workflow, archetype choice, repeated faults |
+| `references/` | Geometry, archetypes, navigation, panels, collapse, motion, access, tokens, porting, variant lab, verification |
+| `kit/` | A plain HTML, CSS and JS reference shell with every archetype, following the `data-shell` contract. Open `kit/index.html` |
+| `scripts/audit.mjs` | Measures the eight laws on any running app at several widths |
+| `scripts/selftest.mjs` | Proves the audit catches seeded defects and passes a clean shell |
+
+## Audit
+
+```
+npm i -D playwright-core
+node scripts/audit.mjs http://localhost:3000 --widths 1440,1024,768,390
+```
+
+See `scripts/README.md` for the contract, options and config.
+
+## Design systems
+
+The skill never overrides a host design system. Colors, lines, radii, shadows, type and motion values come from the host; the laws and the structure come from the skill. Without a design system the skill's defaults in `references/tokens.md` apply.
+
+## License
+
+MIT

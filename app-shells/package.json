@@ -1,0 +1,16 @@
+{
+  "name": "app-shells",
+  "private": true,
+  "description": "Agent skill for building web app shells, with an audit that measures the eight frame laws.",
+  "license": "MIT",
+  "scripts": {
+    "audit": "node scripts/audit.mjs",
+    "selftest": "node scripts/selftest.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.50.0"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

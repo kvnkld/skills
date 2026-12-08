@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell fixture: broken</title>
+<!--
+  Audit self-test fixture. Same markup as clean.html with ten seeded defects:
+  (a) DEFECT A: group bodies clip with overflow hidden and no inner bleed, so the active pill shadow and focus rings are cut
+  (b) DEFECT B: open rows pad the icon 10px, the collapsed rail centers it, so icons drift 2px on collapse
+  (c) DEFECT C: 1px dividers in two colors, nav header 52px tall vs 48px pane headers
+  (d) DEFECT D: collapsed state restored after load with transitions always on, so the sidebar animates on load
+  (e) DEFECT E: outside-click close does not exempt the panel toggle, so a toggle click closes and reopens
+  (f) DEFECT F: content has min-width 480px, the page scrolls sideways at 390px
+  (g) DEFECT G: a hovered row keeps the hairlines on its edges
+  (h) DEFECT H: the avatar initials sit on the line box, 1.5px above the ink centre
+  (i) DEFECT I: nav items are current by prefix, so Projects and Archive are current together
+  (j) DEFECT J: crossing the drawer breakpoint jumps the content while the sidebar slides out
+-->
+<style>
+  :root {
+    --line: #e5e5e5; /* DEFECT C */
+    --line-w: 1px; /* DEFECT C */
+    --chrome: #fafafa;
+    --surface: #ffffff;
+    --ink: #1a1a1a;
+    --ink-2: #5c5c5c;
+    --hover: #efefef;
+    --focus: #3d6fd9;
+    --nav-w: 240px;
+    --rail-w: 48px;
+    --header-h: 48px;
+    --panel-w: 320px;
+    --ease: cubic-bezier(0.22, 1, 0.36, 1);
+    --dur: 220ms;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body { font: 13px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--ink); background: var(--surface); }
+  button { font: inherit; color: inherit; }
+
+  .skip { position: fixed; left: 8px; top: 8px; z-index: 100; padding: 6px 10px; border-radius: 8px; background: var(--ink); color: #fff; text-decoration: none; transform: translateY(-200%); }
+  .skip:focus { transform: none; }
+
+  .shell { display: flex; height: 100dvh; }
+
+  /* Navigation */
+  .nav { flex: none; width: var(--nav-w); display: flex; flex-direction: column; background: var(--chrome); overflow: hidden; }
+  .nav-head { flex: none; height: 52px; /* DEFECT C */ display: flex; align-items: center; gap: 8px; padding: 0 8px; border-bottom: var(--line-w) solid var(--line); }
+  .ws-name { font-weight: 600; white-space: nowrap; }
+  .icon-btn { flex: none; width: 32px; height: 32px; display: grid; place-items: center; padding: 0; border: 0; border-radius: 8px; background: transparent; color: var(--ink-2); cursor: pointer; }
+  .icon-btn:hover { background: var(--hover); }
+  .icon-btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .icon-btn svg, .ico svg { width: 16px; height: 16px; display: block; }
+
+  .nav-list { flex: 1; overflow-x: hidden; overflow-y: auto; padding: 8px; }
+  .group + .group { margin-top: 12px; }
+  .group-label { height: 24px; display: flex; align-items: center; padding: 0 8px; font-size: 11px; color: var(--ink-2); white-space: nowrap; }
+  /* collapsible group: clips its rows, so it gets an inner bleed for rings and shadows */
+  .group-body { overflow: hidden; } /* DEFECT A */
+  .nav-item { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px; /* DEFECT B */ border-radius: 8px; color: var(--ink); text-decoration: none; white-space: nowrap; overflow: hidden; }
+  .nav-item + .nav-item { margin-top: 2px; }
+  .nav-item:hover { background: var(--hover); }
+  .nav-item[aria-current="page"] { background: var(--surface); box-shadow: 0 0 0 0.5px var(--line), 0 1px 3px rgba(0, 0, 0, 0.08); }
+  .nav-item:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+  .ico { flex: none; width: 16px; height: 16px; color: var(--ink-2); }
+
+  .divider { flex: none; width: var(--line-w); background: var(--line); }
+
+  /* Main column */
+  .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+  .top { flex: none; height: var(--header-h); display: flex; align-items: center; gap: 8px; padding: 0 8px 0 16px; border-bottom: var(--line-w) solid rgba(0, 0, 0, 0.12); } /* DEFECT C */
+  .top h1 { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .content { flex: 1; min-height: 0; min-width: 480px; /* DEFECT F */ overflow-y: auto; padding: 24px; }
+  .content:focus { outline: none; }
+  .row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; }
+  .row + .row { box-shadow: inset 0 var(--line-w) 0 var(--line); }
+  .row { padding: 12px 8px; border-radius: 8px; }
+  .row:hover { background: var(--hover); }
+  /* DEFECT G: no rule hides the hairlines next to a hovered row */
+  .avatar { flex: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: #e8e8e8; color: var(--ink); font-size: 11px; font-weight: 600; line-height: 1; padding-bottom: 3px; } /* DEFECT H */
+  .muted { color: var(--ink-2); }
+
+  /* Panel: push at wide widths, overlay below the push threshold */
+  .panel { flex: none; width: 0; overflow: hidden; visibility: hidden; background: var(--surface); }
+  .panel-inner { width: var(--panel-w); height: 100%; display: flex; flex-direction: column; border-left: var(--line-w) solid var(--line); }
+  .panel-head { flex: none; height: var(--header-h); display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; border-bottom: var(--line-w) solid var(--line); font-weight: 600; }
+  .panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
+  .field { display: flex; justify-content: space-between; padding: 6px 0; }
+  .shell[data-panel="open"] .panel { width: var(--panel-w); visibility: visible; }
+
+  .mobile-only { display: none; }
+
+  @media (min-width: 601px) {
+    .shell[data-collapsed="true"] .nav { width: var(--rail-w); }
+    .shell[data-collapsed="true"] .nav-item { justify-content: center; padding: 0; } /* DEFECT B */
+    .shell[data-collapsed="true"] .nav-item .label { display: none; }
+    .shell[data-collapsed="true"] .group-label,
+    .shell[data-collapsed="true"] .nav-item .label,
+    .shell[data-collapsed="true"] .ws-name { opacity: 0; }
+  }
+
+  @media (max-width: 1099.98px) {
+    .panel { position: fixed; z-index: 20; top: var(--header-h); right: 0; bottom: 0; width: var(--panel-w); max-width: 100vw; transform: translateX(100%); box-shadow: -8px 0 24px rgba(0, 0, 0, 0.06); }
+    .shell[data-panel="open"] .panel { transform: none; }
+    .panel-inner { width: 100%; }
+  }
+
+  @media (max-width: 600px) {
+    .nav { position: fixed; z-index: 30; top: 0; bottom: 0; left: 0; transform: translateX(-100%); visibility: hidden; box-shadow: 8px 0 24px rgba(0, 0, 0, 0.08); }
+    .shell[data-drawer="open"] .nav { transform: none; visibility: visible; }
+    .divider { display: none; }
+    .mobile-only { display: grid; }
+  }
+
+  /* DEFECT D: transitions are always on, no first paint guard */
+  .shell .nav { transition: width var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s linear var(--dur); }
+  .shell[data-drawer="open"] .nav { transition: width var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s; }
+  .shell .group-label,
+  .shell .nav-item .label,
+  .shell .ws-name { transition: opacity 150ms var(--ease); }
+  .shell .panel { transition: width var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s linear var(--dur); }
+  .shell[data-panel="open"] .panel { transition: width var(--dur) var(--ease), transform var(--dur) var(--ease), visibility 0s; }
+  .shell[data-instant], .shell[data-instant] * { transition: none !important; }
+  @media (prefers-reduced-motion: reduce) {
+    .shell, .shell * { transition-duration: 0s !important; transition-delay: 0s !important; }
+  }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="shell" data-shell="root" data-collapsed="false" data-panel="closed" data-drawer="closed">
+  <nav class="nav" data-shell="nav" aria-label="Primary">
+    <div class="nav-head" data-shell="header">
+      <button class="icon-btn" type="button" data-shell="toggle-nav anchor" aria-label="Toggle sidebar" aria-expanded="true">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M6 3v10"/></svg>
+      </button>
+      <span class="ws-name">Acme LLC</span>
+    </div>
+    <div class="nav-list">
+      <div class="group">
+        <div class="group-label">Workspace</div>
+        <div class="group-body">
+          <a class="nav-item" data-shell="nav-item" href="#inbox"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M2.5 9.5h3l1 2h3l1-2h3"/><rect x="2.5" y="3" width="11" height="10" rx="2"/></svg></span><span class="label">Inbox</span></a>
+          <a class="nav-item" data-shell="nav-item" href="#issues"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><circle cx="8" cy="8" r="5.5"/><circle cx="8" cy="8" r="1.5"/></svg></span><span class="label">My issues</span></a>
+          <a class="nav-item" data-shell="nav-item" href="#projects" aria-current="page"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="2.5" y="2.5" width="11" height="11" rx="2"/><path d="M2.5 6.5h11"/></svg></span><span class="label">Projects</span></a>
+        </div>
+      </div>
+      <div class="group">
+        <div class="group-label">Teams</div>
+        <div class="group-body">
+          <a class="nav-item" data-shell="nav-item" href="#design"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M3 13l2-5 5-5 3 3-5 5z"/></svg></span><span class="label">Design</span></a>
+          <a class="nav-item" data-shell="nav-item" href="#engineering"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M6 4L2.5 8 6 12M10 4l3.5 4-3.5 4"/></svg></span><span class="label">Engineering</span></a>
+          <a class="nav-item" data-shell="nav-item" href="#projects/archive"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="2.5" y="3" width="11" height="3" rx="1"/><path d="M3.5 6v6.5h9V6M6.5 8.5h3"/></svg></span><span class="label">Archive</span></a>
+        </div>
+      </div>
+    </div>
+  </nav>
+  <div class="divider" data-shell="divider"></div>
+  <div class="main-col">
+    <header class="top" data-shell="header">
+      <button class="icon-btn mobile-only" type="button" data-shell="toggle-nav" aria-label="Open navigation" aria-expanded="false">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M2.5 4.5h11M2.5 8h11M2.5 11.5h11"/></svg>
+      </button>
+      <h1>Projects</h1>
+      <span class="avatar" aria-hidden="true">SR</span>
+      <button class="icon-btn" type="button" data-shell="toggle-panel" aria-label="Toggle details" aria-expanded="false" aria-controls="panel">
+        <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="2" y="3" width="12" height="10" rx="2"/><path d="M10 3v10"/></svg>
+      </button>
+    </header>
+    <main class="content" id="main" data-shell="content" tabindex="-1"></main>
+  </div>
+  <aside class="panel" id="panel" data-shell="panel" aria-label="Details">
+    <div class="panel-inner">
+      <div class="panel-head" data-shell="header">
+        <span>Details</span>
+        <button class="icon-btn" type="button" data-close aria-label="Close details">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+        </button>
+      </div>
+      <div class="panel-body">
+        <div class="field"><span class="muted">Status</span><span>In progress</span></div>
+        <div class="field"><span class="muted">Lead</span><span>Design team</span></div>
+        <div class="field"><span class="muted">Target</span><span>Q3 release</span></div>
+        <div class="field"><span class="muted">Issues</span><span>42 open</span></div>
+      </div>
+    </div>
+  </aside>
+</div>
+<script>
+(function () {
+  var root = document.querySelector('[data-shell~="root"]');
+  var content = root.querySelector('.content');
+  var html = '';
+  for (var i = 1; i <= 40; i++) html += '<div class="row"><span>Project ' + i + '</span><span class="muted">' + (i % 7 + 1) + (i % 7 ? ' open issues' : ' open issue') + '</span></div>';
+  content.innerHTML = html;
+
+  var panel = root.querySelector('.panel');
+  var mqMobile = matchMedia('(max-width: 600px)');
+  var mqPush = matchMedia('(min-width: 1100px)');
+  var state = { collapsed: root.getAttribute('data-collapsed') === 'true', panel: false, drawer: false };
+
+  function render(instant) {
+    if (instant) root.setAttribute('data-instant', '');
+    root.setAttribute('data-collapsed', String(state.collapsed));
+    root.setAttribute('data-panel', state.panel ? 'open' : 'closed');
+    root.setAttribute('data-drawer', state.drawer ? 'open' : 'closed');
+    root.querySelectorAll('[data-shell~="toggle-panel"]').forEach(function (b) { b.setAttribute('aria-expanded', String(state.panel)); });
+    try { localStorage.setItem('shell:collapsed', state.collapsed ? '1' : '0'); } catch (e) {}
+    if (instant) { void root.offsetWidth; requestAnimationFrame(function () { root.removeAttribute('data-instant'); }); }
+  }
+  function toggleNav(instant) {
+    if (mqMobile.matches) state.drawer = !state.drawer; else state.collapsed = !state.collapsed;
+    render(instant);
+  }
+  function setPanel(open, instant) { state.panel = open; render(instant); }
+
+  root.querySelectorAll('[data-shell~="toggle-nav"]').forEach(function (b) { b.addEventListener('click', function () { toggleNav(false); }); });
+  root.querySelectorAll('[data-shell~="toggle-panel"]').forEach(function (b) { b.addEventListener('click', function () { setPanel(!state.panel, false); }); });
+  panel.querySelector('[data-close]').addEventListener('click', function () {
+    setPanel(false, false);
+    root.querySelector('.top [data-shell~="toggle-panel"]').focus();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'b') { e.preventDefault(); toggleNav(true); return; }
+    if (e.key === 'Escape') {
+      if (state.drawer) { state.drawer = false; render(true); root.querySelector('.top [data-shell~="toggle-nav"]').focus(); return; }
+      if (state.panel) { setPanel(false, true); root.querySelector('.top [data-shell~="toggle-panel"]').focus(); }
+    }
+  });
+
+  // DEFECT E: outside-click close does not exempt the panel toggle (closes on pointerdown, the click then reopens)
+  document.addEventListener('pointerdown', function (e) {
+    var t = e.target;
+    if (state.panel && !mqPush.matches && !panel.contains(t)) setPanel(false, false);
+    if (state.drawer && !root.querySelector('.nav').contains(t) && !t.closest('[data-shell~="toggle-nav"]')) { state.drawer = false; render(false); }
+  });
+
+  // DEFECT J: no handling of the drawer breakpoint: the content jumps 240px while the sidebar slides out
+
+  // Current item: DEFECT I: prefix match, a parent stays current next to its child
+  root.querySelectorAll('[data-shell~="nav-item"]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      var cur = a.getAttribute('href');
+      root.querySelectorAll('[data-shell~="nav-item"]').forEach(function (b) {
+        var h = b.getAttribute('href');
+        var on = h === cur || cur.indexOf(h + '/') === 0;
+        if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+      });
+    });
+  });
+
+  window.__shellAudit = {
+    set: function (s) {
+      if ('collapsed' in s) state.collapsed = !!s.collapsed;
+      if ('panel' in s) state.panel = !!s.panel;
+      if ('drawer' in s) state.drawer = !!s.drawer;
+      render(false);
+    },
+    get: function () { return { collapsed: state.collapsed, panel: state.panel, drawer: state.drawer, nav: 'app' }; }
+  };
+
+  // DEFECT D: state restored after load, while transitions are live
+  addEventListener('load', function () {
+    requestAnimationFrame(function () {
+      var c = false;
+      try { c = /[?&]collapsed=1\b/.test(location.search) || localStorage.getItem('shell:collapsed') === '1'; } catch (e) {}
+      if (c) { state.collapsed = true; render(false); }
+    });
+  });
+})();
+</script>
+</body>
+</html>
