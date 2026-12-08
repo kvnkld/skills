@@ -23,6 +23,7 @@ Sidebar rows, groups, workspace switcher, search, breadcrumbs, settings swap and
 
 - Top of the sidebar, mark plus name plus a quiet chevron; the collapse toggle sits at the right of this row or in the content header, not both.
 - Opens a menu from its own edge (origin aware). A second click on the switcher closes the menu: exclude the trigger from the outside-click handler.
+- The menu shows each workspace with its own mark, and the current workspace with exactly the switcher's mark (same art and colors, a size smaller). Switching workspace swaps the switcher's mark too.
 - Open about 160ms, close about 100ms.
 
 ## Search
@@ -33,7 +34,7 @@ Sidebar rows, groups, workspace switcher, search, breadcrumbs, settings swap and
 
 ## Header
 
-- Left: sidebar toggle (only when the sidebar can collapse), then breadcrumbs or the page title. Right: one cluster of global actions, the primary one at the far right.
+- Left: sidebar toggle (only when the sidebar can collapse), then breadcrumbs or the page title. Right: one cluster of global actions, the primary one at the far right. The primary action reads as a button at a glance: filled (the host's primary style), never a ghost button that blends into the header.
 - No redundant icons (a panel toggle in the header and in the page), no decorative separators, no prototype labels.
 - Header buttons use the host's secondary button or the field look, so the header reads as part of the chrome.
 - On navigation only the title or breadcrumb changes, with a short text swap (old text out 4px up with slight blur, new text in from below, about 150ms). The page content itself does not animate.
@@ -41,6 +42,7 @@ Sidebar rows, groups, workspace switcher, search, breadcrumbs, settings swap and
 ## Breadcrumbs
 
 - Every crumb except the last is a link. Ancestors are muted, the current crumb is full ink.
+- The title appears once. A page that shows its own title (a detail page, a document, a settings form) ends the trail at its parent, so every visible crumb is a link ("Settings" above a page titled "General"). A list page without a page title ends the trail on the current crumb. On phones the current crumb is the header title and the page hides its own title.
 - Drilling down appends one crumb at the right with a small enter (fade, 4px, slight blur). Going up removes crumbs from the right. Never cross-fade the whole trail.
 - One font weight for all crumbs so a crumb changing color never changes width.
 - Leave out group labels that are not navigable.

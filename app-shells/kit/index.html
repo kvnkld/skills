@@ -380,6 +380,12 @@ body {
   --pg-max: 100%;
   max-width: none;
 }
+@container shl (width < 560px) {
+  /* Phones: the header title replaces the page title. */
+  .pg-h1 {
+    display: none;
+  }
+}
 .pg-h1 {
   color: var(--shell-ink);
   font-size: 20px;
@@ -545,7 +551,9 @@ body {
   margin-top: 28px;
 }
 .pg-group-title {
+  /* On the card's text edge, not its outer edge (content.md). */
   margin: 0 0 8px;
+  padding-left: 16px;
   color: var(--shell-ink);
   font-size: 13.5px;
   font-weight: var(--shell-weight-medium);
@@ -1239,14 +1247,14 @@ html[data-embed] .dock {
       <a class="shl-tabbar-item" href="#inbox" data-shell="nav-item" data-nav-id="inbox"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-inbox"/></svg><svg class="shl-ico-on"><use href="#i-inbox-f"/></svg></span><span>Inbox</span></a>
       <a class="shl-tabbar-item" href="#projects" data-shell="nav-item" data-nav-id="projects"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-projects"/></svg><svg class="shl-ico-on"><use href="#i-projects-f"/></svg></span><span>Projects</span></a>
       <a class="shl-tabbar-item" href="#docs" data-shell="nav-item" data-nav-id="docs"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-docs"/></svg><svg class="shl-ico-on"><use href="#i-docs-f"/></svg></span><span>Docs</span></a>
-      <button class="shl-tabbar-item" type="button" data-shell="toggle-nav" aria-label="Menu"><span class="shl-ico" aria-hidden="true"><svg><use href="#i-menu"/></svg></span><span>Menu</span></button>
+      <a class="shl-tabbar-item" href="#reports" data-shell="nav-item" data-nav-id="reports"><span class="shl-ico" data-shell="icon" aria-hidden="true"><svg class="shl-ico-off"><use href="#i-reports"/></svg><svg class="shl-ico-on"><use href="#i-reports-f"/></svg></span><span>Reports</span></a>
     </nav>
     <div class="shl-scrim" data-action="close-drawer" aria-hidden="true"></div>
   </div>
   <div class="shl-layers">
     <div class="shl-menu" id="shl-ws-menu" role="menu" aria-label="Workspace" data-shell="layer">
       <div class="shl-menu-label">Workspaces</div>
-      <button class="shl-menu-item" type="button" role="menuitem" data-action="workspace" data-name="Acme LLC"><span class="shl-mark" aria-hidden="true">A</span>Acme LLC<svg class="shl-check" aria-hidden="true"><use href="#i-check"/></svg></button>
+      <button class="shl-menu-item" type="button" role="menuitem" data-action="workspace" data-name="Acme LLC"><span class="shl-mark" aria-hidden="true"><svg><use href="#i-mark"/></svg></span>Acme LLC<svg class="shl-check" aria-hidden="true"><use href="#i-check"/></svg></button>
       <button class="shl-menu-item" type="button" role="menuitem" data-action="workspace" data-name="Field Lab"><span class="shl-mark" aria-hidden="true">F</span>Field Lab<svg class="shl-check" aria-hidden="true" hidden><use href="#i-check"/></svg></button>
       <div class="shl-menu-sep" role="separator"></div>
       <button class="shl-menu-item" type="button" role="menuitem" data-nav-id="settings:general"><svg aria-hidden="true"><use href="#i-settings"/></svg>Workspace settings</button>
@@ -1671,6 +1679,9 @@ html[data-embed] .dock {
     else if (level.kind === "doc") html = docPage(level.key);
     else html = pageHtml(level.id);
     body.innerHTML = html;
+    // A page with its own title ends the breadcrumb at the parent (content.md).
+    var cn = root.querySelector(".shl-crumbs");
+    if (cn) cn.toggleAttribute("data-titled", !!body.querySelector(".pg-h1") && cn.querySelectorAll("li:not([data-leave])").length > 1);
     placeThumbs(false);
     var sc = body.querySelector(".shl-scroll");
     if (sc) sc.scrollTop = 0;
@@ -1758,6 +1769,8 @@ html[data-embed] .dock {
     if (e.detail.action === "workspace") {
       var name = e.detail.el.dataset.name;
       root.querySelectorAll("[data-ws-name]").forEach(function (n) { n.textContent = name; });
+      var mark = e.detail.el.querySelector(".shl-mark");
+      if (mark) root.querySelectorAll(".shl-ws .shl-mark").forEach(function (m) { m.innerHTML = mark.innerHTML; });
       root.querySelectorAll("#shl-ws-menu .shl-check, [id^='shl-ws-menu'] .shl-check").forEach(function (c) {
         c.hidden = c.closest("[data-name]").dataset.name !== name;
       });

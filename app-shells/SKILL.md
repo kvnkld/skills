@@ -1,6 +1,6 @@
 ---
 name: app-shells
-description: Build a new app shell, extend an existing one, or polish what is there, for the frame of a web app and the content area inside it. Covers sidebars and nav rails (collapsible, two-tier, icon-only), headers and toolbars, breadcrumbs, workspace switchers, search fields, right panels, inspectors and drawers (push or overlay), settings navigation, resizable split panes, top navigation, mobile tab bars and floating docks, and prototyping several shell directions side by side with a variant switcher. Use whenever someone builds or changes an app's frame (the sidebar, nav rail, header, panels or mobile navigation; files like layout.tsx, AppLayout or AppShell), or reports that it jumps on collapse, clips active states, covers content, scrolls the header away or breaks on small screens. Not for marketing pages, single components inside the content, charts or native mobile apps. Works with any stack and any design system.
+description: Build a new app shell, extend an existing one, or polish what is there, for the frame of a web app and the content area inside it. Covers sidebars and nav rails (collapsible, two-tier, icon-only), headers and toolbars, breadcrumbs, workspace switchers, search fields, right panels, inspectors and drawers (push or overlay), settings navigation, resizable split panes, top navigation, mobile tab bars and floating docks, and prototyping several shell directions side by side with a variant switcher. Use whenever someone builds or changes an app's frame (the sidebar, nav rail, header, panels or mobile navigation; files like layout.tsx, AppLayout or AppShell, or the shell frames of a Figma file), or reports that it jumps on collapse, clips active states, covers content, scrolls the header away or breaks on small screens. Not for marketing pages, single components inside the content, charts or native mobile apps. Works with any stack and any design system, in code or as Figma designs through the Figma MCP.
 metadata:
   version: 1.0.0
 ---
@@ -8,6 +8,10 @@ metadata:
 # App Shells
 
 The shell is the furniture of an app: sidebar, rail, header, panels, tab bar. People look through it hundreds of times a day, so it must hold still, never hide the work, and make every change visible but quiet. Agents usually get the regions right and the frame wrong: icons that shift on collapse, rings cut off by `overflow: hidden`, dividers that miss each other by a pixel, panels that cover content, transitions that fire on page load. This skill makes those mistakes measurable and avoids them on the first pass.
+
+## Web or Figma
+
+The target decides the medium, never the rules. Building or changing a shell in code: everything below as written. Building, refining or auditing a shell in a Figma file through the Figma MCP (`use_figma`): read `references/figma.md` first. The modes, the design-system-first rule, the eight laws and the detail checks apply unchanged; Figma expresses them as variables, auto layout, variants, prototype interactions and annotations, and `scripts/figma-audit.js` measures them.
 
 ## Design system first
 
@@ -33,18 +37,18 @@ To refine, audit first: run `scripts/audit.mjs` against the existing shell (add 
 
 ## The eight laws
 
-Every law is an invariant you can measure. `scripts/audit.mjs` checks all eight, plus two detail checks (D1 glyphs centred on their ink, D2 one current item per navigation); the reviewer uses the same names.
+Every law is an invariant you can measure. `scripts/audit.mjs` checks all eight, plus three detail checks (D1 glyphs centred on their ink, D2 one current item per navigation, D3 the page title is not a crumb and starts on the content's left edge); the reviewer uses the same names.
 
 | # | Law | Invariant | Details |
 |---|---|---|---|
 | L1 | Fixed anchors | Nav icons, search, workspace switcher and header controls keep their position (within 0.5px) through collapse, nav swap and panel open, including mid-transition | `geometry.md`, `collapse.md` |
-| L2 | One line | One divider token everywhere; header dividers of adjacent panes sit on the same y | `geometry.md` |
-| L3 | Nothing clipped | No clipping ancestor cuts a ring, shadow, outline or active pill, in any state, on the first or last item | `geometry.md` |
+| L2 | One line | One divider token everywhere; adjacent pane headers share the divider y and the text baseline; no hairline on the edge of a filled row | `geometry.md` |
+| L3 | Nothing clipped | No clipping ancestor cuts a ring, shadow, outline or active pill, in any state, on the first or last item; labels that do not fit end in an ellipsis | `geometry.md` |
 | L4 | One scroll owner | Only content, the nav list and panel bodies scroll; the header never moves with content; no horizontal page scroll | `geometry.md` |
 | L5 | Quiet motion | Nothing animates on load or restore; pointer-triggered shell changes animate; keyboard-triggered ones are instant; page content does not animate on navigation | `motion.md` |
 | L6 | Content owns the width | Content is always the widest region; panels push when there is room and overlay when there is not | `panels.md`, `collapse.md` |
 | L7 | Chrome never leaks | Every surface outside the content frame sets its own ink, background and scrollbar colors, readable in every theme | `panels.md`, `tokens.md` |
-| L8 | Reachable | Landmarks, skip link, logical focus order; Esc closes the topmost layer and returns focus; toggles never fight outside-click handlers | `access.md` |
+| L8 | Reachable | Landmarks, skip link, logical focus order; Esc closes the topmost layer and returns focus; toggles never fight outside-click handlers; 44px touch targets and safe areas on phones | `access.md` |
 
 ## Workflow
 
@@ -63,6 +67,7 @@ Each step has a gate. Do not start the next step before the gate holds.
 6. **Narrow widths and keyboard.** Walk the ladder; tab through the whole shell; open and close every layer with the keyboard.
    *Done when* 390px has no horizontal scroll and every layer is reachable and dismissible without a pointer.
 7. **Verify on the rendered result.** Run `node <skill-dir>/scripts/audit.mjs <url>` from the host project and fix every FAIL. Screenshot each variant at 1440, 1024, 768 and 390, collapsed and expanded, panel open, each theme. Look at them. Write `SHELL-CHECK.md` (template in `references/verify.md`), including what you did not check.
+   In Figma: run `scripts/figma-audit.js` through `use_figma` instead (no URL, no PR: `PAGE` names the page), screenshot every root frame and the 2x crops in the Figma matrix of `references/verify.md`, and put the `SHELL-CHECK.md` text in your reply or a note frame next to the screens.
    *Done when* the audit prints zero FAIL lines and the screenshots show nothing you would correct.
 8. **Large builds: fresh eyes.** For a new shell or a redesign, hand the screenshots and the brief in `references/verify.md` to a reviewer subagent that has not seen your reasoning, then fix its findings.
 
@@ -76,6 +81,8 @@ Each step has a gate. Do not start the next step before the gate holds.
 | Many areas, each with its own deep list | Two-tier navigation | Two-tier when areas have fewer than about 5 items |
 | Few top-level areas, wide content, marketing-adjacent | Top navigation | Top navigation with more than about 6 areas |
 | Lists with a selected item and its details | Workspace with inspector | Modal detail views |
+
+A product can match two rows (a CRM is a tool people live in all day, and a list of deals with a selected deal). Decide by the main screen: if people mostly work through one record at a time from a list (triage, review, sales pipelines), choose workspace with inspector; if the main screens are dashboards, boards or many different page types, choose classic and add a panel for details. The inspector is a pane of the layout, not a layer: it docks next to the list at full width and overlays below the push threshold.
 | Settings and admin | Settings navigation swap | Settings as a modal with tabs |
 | Phones | Tab bar plus drawer | A shrunken desktop sidebar |
 
@@ -113,7 +120,14 @@ Check these before you call anything done. Each one came back more than once in 
 26. A screenshot frame whose corner radius does not match the shell corner it clips. The clip and the drawer are one curve. An 8px frame is the reference when the shell corner is 8px.
 27. A rail with more space between the icon and the content frame than between the icon and the screen edge. Center the icon between those two edges (L1).
 28. A settings group label that starts lower, or shorter, than the first row of the app navigation. "Account" shares the top edge and the height of "Home".
-29. A drawer that is 244px on a phone and 244px at 720px. Its width moves about 80px across that range. Content stays the wider region (L6).
+29. A phone drawer squeezed to a fixed narrow width, or one that covers the whole screen. Below 560px it is `min(320px, 100vw - 56px)`, leaving a 56px strip of the page to tap; from 560 to 719px it is the sidebar width (L6).
+30. Figma: hover fills, focus rings or avatar tints that render solid on every instance, because a paint opacity next to a bound variable is dropped. Put the alpha in the variable.
+31. Figma: a focus ring or hairline that moves the icon off the axis, because the auto layout frame includes strokes in layout. Set `strokesIncludedInLayout` to false.
+32. Figma: hairline weights that lose their variable after one side is edited. Set every side weight, then bind them.
+33. A page title that repeats the current crumb ("Website relaunch" in the breadcrumb and as the page title), or that starts 8px left of the row text below it. The breadcrumb ends at the parent; the title shares the rows' text edge (D3).
+34. A panel title that sits lower than the main header title because the panel header is shorter. Adjacent pane headers share the text baseline, not only the divider (L2).
+35. Footer and drawer labels (the user's name and email, "Invite teammates") that run past a narrow drawer. Every sidebar and drawer label truncates with an ellipsis (L3).
+36. A phone header with 28px icon buttons and an annotation that promises 44px targets, or a tab bar that sits on the home indicator. Phone targets are 44px; tab bars and drawers end above the bottom safe area, headers start below the top one (L8).
 
 ## Scope
 
@@ -139,5 +153,6 @@ Load only what the current step needs.
 | `references/porting.md` | Step 4, whenever the host is not plain HTML or has a design system |
 | `references/variant-lab.md` | When asked to explore or compare shell directions |
 | `references/verify.md` | Step 7 and 8: contract, audit, screenshot matrix, SHELL-CHECK.md, reviewer brief |
+| `references/figma.md` | The target is a Figma file: role contract, tokens as variables, components, the laws in Figma, the Figma audit, the build scripts in `figma/` |
 
 `kit/index.html` is a runnable reference of every archetype that follows all eight laws; open it in a browser (`?archetype=inset&panel=1`, see the comment at the top of `shell.css`) to see the target behavior. Do not read the kit in full, it is large. `kit/shell.css` has numbered sections (1 token map, 2 archetype token sets, 3 first-paint guard, 4 scroll regions, 5 dividers, 6 side and rail, 7 nav rows, 8 anchors, 9 header, 11 right panel, 12 tab bar and layers, 13 ladder, 14 reduced motion); `kit/shell.js` has `/* ---- name` markers (collapse, drawer, panel; tooltip; menus; breadcrumbs; inspector resize; events; init). Grep the section you need. Never read `index.html` as text.

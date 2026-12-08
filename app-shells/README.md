@@ -25,6 +25,9 @@ Then ask for something like:
 | `kit/` | A plain HTML, CSS and JS reference shell with every archetype, following the `data-shell` contract. Open `kit/index.html` |
 | `scripts/audit.mjs` | Measures the eight laws on any running app at several widths |
 | `scripts/selftest.mjs` | Proves the audit catches seeded defects and passes a clean shell |
+| `scripts/figma-audit.js` | The same laws measured in a Figma file, run through the Figma MCP |
+| `figma/` | `use_figma` scripts that build the kit as Figma variables, components and screens, with the product content in one `CONTENT` block per script |
+| `scripts/figma-pack.mjs` | Packs a Figma script for pasting into `use_figma` (smaller, syntax-checked, audit checks selectable) |
 
 ## Audit
 
@@ -34,6 +37,10 @@ node scripts/audit.mjs http://localhost:3000 --widths 1440,1024,768,390
 ```
 
 See `scripts/README.md` for the contract, options and config.
+
+## Figma
+
+Everything works the same when the target is a Figma file through the Figma MCP. `references/figma.md` maps the laws onto variables, auto layout, variants, prototype interactions and annotations, `scripts/figma-audit.js` measures them inside the file (paste it into `use_figma`), and `figma/` holds scripts that build the kit's tokens, components and a classic or workspace-with-inspector shell at every breakpoint in an empty file, for any product through their `CONTENT` blocks.
 
 ## Design systems
 

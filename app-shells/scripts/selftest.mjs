@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Self-test for the audit: broken.html must FAIL each of its ten seeded defects,
+// Self-test for the audit: broken.html must FAIL each of its fourteen seeded defects,
 // clean.html must pass with zero FAIL. Exit 0 when the auditor behaves, 1 otherwise.
 
 import { spawnSync } from 'node:child_process';
@@ -35,6 +35,11 @@ const expected = [
   { id: 'h', what: 'avatar initials off their ink centre', law: 'D1', test: (m) => /not centred on their ink: .*"SR"/.test(m) },
   { id: 'i', what: 'parent and child nav items current together', law: 'D2', test: (m) => /2 current items .*"Projects" and "Archive"/.test(m) },
   { id: 'j', what: 'content jumps while the sidebar slides out at the drawer breakpoint', law: 'L5', test: (m) => /breakpoint crossing is not one move: .*content edge jumps/.test(m) },
+  { id: 'k', what: 'panel title off the main header baseline', law: 'L2', test: (m) => /pane header text baselines differ by/.test(m) },
+  { id: 'l', what: 'nav label clipped without an ellipsis', law: 'L3', test: (m) => /labels cut without an ellipsis.*Design system and brand/.test(m) },
+  { id: 'm', what: 'page title repeats the current crumb', law: 'D3', test: (m) => /page title "Projects" repeats the current crumb/.test(m) },
+  { id: 'm', what: 'page title off the content edge', law: 'D3', test: (m) => /page title starts at .*8px off/.test(m) },
+  { id: 'n', what: 'header buttons below 44px on a phone', law: 'L8', test: (m, w) => w === 390 && /targets smaller than 44px/.test(m) },
 ];
 
 let ok = true;
@@ -48,7 +53,7 @@ for (const e of expected) {
   const hit = bf.find((f) => f.law === e.law && e.test(f.msg, f.width));
   check(!!hit, `defect ${e.id} (${e.what}) caught by ${e.law}${hit ? ` @${hit.width}: ${hit.msg.slice(0, 110)}` : ''}`);
 }
-const allowed = new Set(['D1', 'D2', 'L1', 'L2', 'L3', 'L4', 'L5', 'L8']);
+const allowed = new Set(['D1', 'D2', 'D3', 'L1', 'L2', 'L3', 'L4', 'L5', 'L8']);
 const stray = bf.filter((f) => !allowed.has(f.law));
 check(!stray.length, `broken.html has no FAIL outside the seeded laws${stray.length ? `: ${stray.map((f) => `${f.law} @${f.width} ${f.msg}`).join(' | ')}` : ''}`);
 const f390only = bf.filter((f) => f.law === 'L4');

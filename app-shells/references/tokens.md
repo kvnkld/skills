@@ -8,6 +8,7 @@ Use these only when the host has no design system. With a design system, map its
 |---|---|---|
 | `--shell-nav-w` | 244px | Expanded sidebar |
 | `--shell-rail-w` | 48px | Two times the icon axis (icons centered at x = 24) |
+| `--shell-drawer-phone-w` / `--shell-drawer-gap` | 320px / 56px | Phone drawer (below 560px): `min(320px, 100vw - 56px)`; from 560 to 719px the drawer is `--shell-nav-w` |
 | `--shell-context-w` | 220px | Second column in two-tier |
 | `--shell-row-h` | 30px | Nav rows and the search field |
 | `--shell-mark-row-h` | 32px | Workspace switcher and user row |
@@ -17,6 +18,7 @@ Use these only when the host has no design system. With a design system, map its
 | `--shell-panel-inset` | 5px | Floating panel on a flush shell |
 | `--shell-inspector-w` | 360px | Inspector pane, resizable |
 | `--shell-tabbar-h` | 56px | Phone tab bar, plus safe area |
+| `--shell-touch-target` | 44px | Phone header buttons and tabs: the hit area, the icon stays 16px |
 | `--shell-page-pad` | 40px | Page padding inside content |
 | `--shell-settings-narrow` / `-wide` | 1024px / 1440px | Page widths |
 
@@ -46,6 +48,7 @@ Chrome about #0F0F0F, chrome ink near white, inactive ink about #9A9A9A, dim ink
 |---|---|
 | `--shell-radius` | 8px: rows, inputs, buttons, menu items |
 | `--shell-radius-sm` / `-mark` | 5px chips / 6px workspace mark |
+| `--shell-radius-tile` | 4px: 14px letter tiles and the small key chips in tooltips |
 | `--shell-radius-menu` | 12px (8 item radius + 4 padding) |
 | `--shell-radius-dialog` | 14px |
 | `--shell-frame-radius` | 0 flush; 10px inset card |

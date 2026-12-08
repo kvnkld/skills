@@ -6,7 +6,7 @@ The shell is only right when what sits inside it lines up with it. This file cov
 
 - Two page widths, chosen per page type: **wide** (tables, boards, timelines) fills the content region up to about 1440px and centers beyond; **narrow** (settings, forms, documents) is a centered column of about 1024px or less.
 - Page padding about 40px on desktop, 24px on tablets, 16px on phones. Add bottom clearance when a floating dock or tab bar overlaps content.
-- The page title (about 20px semibold) sits inside the page, below the shell header; the shell header carries the breadcrumb. Do not repeat the same title (breadcrumb, header, page); on phones the header title replaces the page title.
+- The page title (about 20px semibold) sits inside the page, below the shell header; the shell header carries the breadcrumb. Do not repeat the same title (breadcrumb, header, page): a page with its own title ends the breadcrumb at the parent (`navigation.md`); on phones the header title replaces the page title. The title's text starts on the same x as the text of the rows below it (rows that inset their text for a hover fill inset the title by the same amount).
 - Weight and style encode one thing each: if priority is shown with bold, every priority level uses the same scheme.
 - Content left edges align to their headline. An empty icon column or an extra wrapper that pushes content right is a bug. Check every section of the page.
 - Section headings above cards align with the card's inner text edge, not the card's outer edge.
@@ -20,7 +20,9 @@ The shell is only right when what sits inside it lines up with it. This file cov
 - No bottom line on the last row of a plain list. In a grouped, ruled list (group header, then rows separated by hairlines) the line under the group header and the line under the last row belong to the rows.
 - **Hover fill replaces both adjacent hairlines.** In a ruled list, hovering, pressing, selecting or focusing a row fades the hairline above and the one below it, including the one directly under a group header and the one under the last row. No hairline may cut through or sit on the edge of a fill. Simplest structure: each row draws the line on its top edge, the last row of a group also on its bottom edge; the filled row hides its own lines and the next row's top line.
 - Relative times are compact and right aligned ("4m ago", not "4 minutes ago").
-- Numbers use tabular figures; large numbers get slightly negative tracking.
+- Numbers use tabular figures; large numbers get slightly negative tracking. (Figma: Inter's default figures are proportional and the Plugin API cannot switch OpenType features; set Numbers: Tabular on the figures text style by hand, or use a family whose figures are tabular by default. See `figma.md`.)
+- A table is never wider than its columns need. Text columns grow to a maximum width, fixed columns keep theirs, and free width sits to the right of the table, never as a gap between two columns. A 450px hole between the first and second column on a wide screen is a fail.
+- Every column has a heading. A narrow column (an avatar, an icon) gets a short word that fits its width ("Owner"), or a visually hidden label when no word fits; never a blank header cell.
 - Light details expand inline in the row; heavy details open a panel (`panels.md`).
 - Every row leads with human-readable primary text (what the item is), with IDs and codes secondary. A list of IDs is not scannable.
 - Give columns a priority. As the content narrows (sidebar expanded, panel open, smaller screens), drop the lowest-priority columns first; never cut a key column mid-word. Below the tablet width, rows become stacked two-line items.

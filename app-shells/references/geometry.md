@@ -17,13 +17,13 @@ Contents: icon axis, rows and fields, lines (L2), radii, inset frames, clipping 
 
 | Element | Default | Rule |
 |---|---|---|
-| Nav row | 30px tall, padding `0 10px 0 8px`, gap 8px icon to label, 1px between rows | Rows never wrap; labels truncate with an ellipsis |
+| Nav row | 30px tall, padding `0 10px 0 8px`, gap 8px icon to label, 1px between rows | Rows never wrap; labels truncate with an ellipsis, in the sidebar and in the drawer (in the collapsing rail they clip while they fade) |
 | Collapsed row | 30 x 30 square | Hover and active backgrounds are perfect squares, equal left and right inset in the rail |
-| Workspace switcher, user row | 32px tall, mark or avatar 24px | Equal space around the mark on all four sides (here 4px); the collapsed state is a 32 x 32 square |
+| Workspace switcher, user row | 32px tall, mark or avatar 24px | Equal space around the mark on all four sides (here 4px); the collapsed state is a 32 x 32 square. The name starts on the nav label axis: 4px after the 24px mark (8 + 4 + 24 + 4 = 40 = 8 + 8 + 16 + 8). Names and emails truncate with an ellipsis |
 | Search field | Same height as a nav row (30px) | One vertical rhythm in the sidebar. Trailing chips (shortcut hints) are equidistant from the right, top and bottom edges: right inset = (field height - chip height) / 2 |
 | Group label | 26px, 12px medium, chevron at the right | In the rail it becomes a centered divider of the same line token, keeping its height so the rows below do not move. A group that is the first item in the list (settings "Account") has no extra top margin and uses the nav row height, so its top edge and its height match the first row of the other navigation ("Home") |
 | Group spacing | Search to first group = group to group (about 14px) | One spacing value for one relation |
-| Content header | 48px, padding 0 12px, controls 28px | Only the toggle, the breadcrumb and one right cluster. No decorative separators; whitespace does the job |
+| Content header | 48px, padding 0 12px, controls 28px | Only the toggle, the breadcrumb and one right cluster. No decorative separators; whitespace does the job. On phones the controls are 44px targets with no gap between them and padding 0 2px, so the 16px icon still sits on the 16px page edge |
 | Icons | Line icons 16px; filled marks (logos, colored tiles) 14px centered in a 16px slot | One icon family, one stroke weight. Filled marks look larger at the same size |
 | Footer account block | The account row is its own block, separated from the footer's nav rows by a divider | Space above that divider equals space below it, and equals the space between the footer's top divider and its first row (default 7.5px: 8px padding minus the 0.5px line). It is not one more nav row in the same rhythm |
 
@@ -43,6 +43,7 @@ Padding defaults agents pick are usually 2px too loose. Tighten before you add.
 - With a host line width (for example 1px), every divider, ring and hairline uses it; 0.5px appears only if the host uses it. Tell the audit: `--expect line-width=1`.
 - The line token equals the ring of inputs, so fields and dividers read as one system.
 - **Header dividers of adjacent panes share one y.** Panel header height = main header bottom y minus panel top y (an inset or floating panel is shorter by its inset, plus any gutter difference). Measure it; do not eyeball it. Overlay panels have their own rule (`panels.md`).
+- **Adjacent pane headers share the text baseline too.** A floating panel that starts 5px lower than the main header has a 43px header; centred in it, its title sits 2.5px below the main title. Pad the panel header's bottom by the same offset (panel top minus main header top), so its title and buttons sit on the main header's centre line. Every pane header title and the sidebar's workspace name share one baseline (within 0.5px); the audits measure it (L2).
 - Section dividers inside panels and sheets run edge to edge: negative margin on the divider, padding on the sections.
 - Space on both sides of a divider is equal. The gap from the row above to the line equals the gap from the line to the row below, and both equal the gap between that block's other divider and its first row.
 - A hover, pressed, selected or focus fill replaces the hairlines it touches. No hairline may cut through a fill or sit on its edge: the line above and the line below a filled row both fade with the fill, including the line under a group header and the line under the last row. Draw each line as part of one row (its top edge, plus the bottom edge of the last row) so the row that fills can hide both.
@@ -106,5 +107,5 @@ Menus opened inside dialogs or panels portal to the top layer instead of being c
 
 - Content is always the widest region. Below that, the shell must change shape (collapse, overlay), not squeeze content.
 - Default sidebar 244px expanded, 48px collapsed. Right panel `clamp(320px, 30%, 420px)` of the shell width. Content minimum about 480px. Panels push only when all three fit (about 1100px); otherwise they overlay.
-- The drawer is not one width at every narrow size. From a phone (390px) to the top of the drawer step (720px) it moves about 80px, roughly 164px to 244px. It does not shrink to a sliver, and it does not stay 244px on a phone. Content stays the wider region.
+- Drawer width: from 560 to 719px the drawer is the sidebar width (244px). Below 560px it is `min(320px, 100vw - 56px)`: 320px on a 390 phone, 264px on a 320 phone. The 56px strip of the page beside it stays visible under the scrim and closes the drawer on tap. The drawer overlays, so the content keeps its full width underneath. It never shrinks toward the icon rail.
 - Page layouts inside content: wide pages up to 1440px then centered; narrow pages (settings, forms) a centered 1024px or smaller column. Page padding 40px desktop, 16 to 24px on phones, plus bottom clearance when a floating dock or tab bar overlaps content.

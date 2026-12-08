@@ -104,7 +104,8 @@ Contents: classic, inset, rail, two-tier, top-nav, inspector, settings, mobile.
 ## mobile: tab bar plus drawer
 
 - Bottom tab bar with 3 to 5 primary areas, labels under icons, active state by color and fill, `env(safe-area-inset-bottom)` padding. The page uses `100dvh`.
-- Secondary navigation in a drawer from the header button; the drawer closes on outside tap, swipe and Esc.
+- Secondary navigation in a drawer from the header menu button, and only from there: the tab bar holds 3 to 5 primary areas and no Menu tab, so two controls never open the same drawer. The drawer closes on outside tap, swipe and Esc. It starts below the status bar and ends above the home indicator; every label in it truncates.
 - Content gets bottom clearance equal to the tab bar height. No hover-only affordances.
-- Panels become full screen views with a back button; sheets for quick edits.
+- Panels become full screen views with a back button, pushed inside the current tab (the tab bar stays); sheets for quick edits.
+- Header controls and tabs are 44px targets; the header starts below the top safe area.
 - A floating dock (pill centered about 40px above the bottom) is the desktop cousin: good for prototype switchers or a few global actions, with the same clearance rule.

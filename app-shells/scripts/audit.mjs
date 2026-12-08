@@ -28,6 +28,7 @@ const LAWS = {
   L6: 'content-width',
   L7: 'chrome-contrast',
   L8: 'reachable',
+  D3: 'page-frame',
 };
 
 // ---------------------------------------------------------------- CLI
@@ -581,7 +582,86 @@ function pageHelpers(cfg) {
     const overlay = (p) => c && A.visible(c) && (() => { const a = p.getBoundingClientRect(), b = c.getBoundingClientRect(); return Math.min(a.right, b.right) - Math.max(a.left, b.left) > TOLV && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > TOLV; })();
     return A.all('header').filter((h) => A.visible(h) && !h.closest('[data-shell~="layer"]') && !(c && c !== h && c.contains(h)))
       .filter((h) => { const p = h.closest('[data-shell~="panel"]'); return !p || (panels.includes(p) && !overlay(p)); })
-      .map((h) => ({ desc: A.desc(h), region: A.regionOf(h), b: h.getBoundingClientRect().bottom, t: h.getBoundingClientRect().top }));
+      .map((h) => ({ desc: A.desc(h), region: A.regionOf(h), b: h.getBoundingClientRect().bottom, t: h.getBoundingClientRect().top, base: A.textBase(h) }));
+  };
+  // First visible text in an element: its baseline (from the font's ascent box) and left edge.
+  const mcx = document.createElement('canvas').getContext('2d');
+  A.firstText = (el) => {
+    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() && A.visible(n.parentElement) && !n.parentElement.closest('[aria-hidden="true"]') ? 1 : 3) });
+    const n = w.nextNode();
+    if (!n) return null;
+    const rg = document.createRange();
+    rg.selectNodeContents(n);
+    const r = rg.getBoundingClientRect();
+    mcx.font = getComputedStyle(n.parentElement).font;
+    return { node: n, text: n.textContent.trim().slice(0, 24), left: r.left, right: r.right, base: r.bottom - mcx.measureText('Hg').fontBoundingBoxDescent };
+  };
+  A.textBase = (el) => { const t = A.firstText(el); return t ? { text: t.text, y: Math.round(t.base * 100) / 100 } : null; };
+  // L3: nav and panel labels that run past their box without an ellipsis.
+  A.labelCuts = () => {
+    const out = [];
+    for (const region of [...A.all('nav'), ...A.all('panel')].filter(A.visible)) {
+      const rb = region.getBoundingClientRect();
+      const w = document.createTreeWalker(region, NodeFilter.SHOW_TEXT, { acceptNode: (n) => (n.textContent.trim() && A.visible(n.parentElement) ? 1 : 3) });
+      for (let n = w.nextNode(); n; n = w.nextNode()) {
+        const e = n.parentElement;
+        if (e.closest('[data-shell~="layer"]')) continue;
+        const rg = document.createRange();
+        rg.selectNodeContents(n);
+        const r = rg.getBoundingClientRect();
+        let clip = null;
+        for (let a = e; a && a !== region.parentElement; a = a.parentElement) { const o = getComputedStyle(a).overflowX; if (o === 'hidden' || o === 'clip') { clip = a; break; } }
+        const edge = clip ? Math.min(clip.getBoundingClientRect().right - parseFloat(getComputedStyle(clip).paddingRight), rb.right) : rb.right;
+        if (r.right <= edge + 1) continue;
+        const cs = clip && getComputedStyle(clip);
+        if (clip && clip === e && cs.textOverflow === 'ellipsis' && cs.whiteSpace === 'nowrap') continue;
+        out.push(`"${n.textContent.trim().slice(0, 24)}" in ${A.desc(region)} cut by ${Math.round(r.right - edge)}px without an ellipsis`);
+      }
+    }
+    return [...new Set(out)];
+  };
+  // L8: header and tab bar targets on touch widths. A 44px square around the
+  // centre must hit the control (padding or a pseudo-element may extend it).
+  A.touchTargets = (size) => {
+    const out = [];
+    let n = 0;
+    const els = A.all('header').concat([...document.querySelectorAll('.shl-tabbar, [data-shell~="nav"]')].filter((x) => x.getBoundingClientRect().bottom > innerHeight - 120))
+      .flatMap((h) => [...h.querySelectorAll('a[href], button')]).filter((e) => A.visible(e) && !e.closest('[data-shell~="layer"]'));
+    for (const e of new Set(els)) {
+      const r = e.getBoundingClientRect();
+      const cx = r.left + r.width / 2, cy = r.top + r.height / 2, d = size / 2 - 1;
+      // A control covered by an open layer or sheet is not a target right now.
+      const top = document.elementFromPoint(cx, cy);
+      if (!top || !(top === e || e.contains(top))) continue;
+      n++;
+      const miss = [[cx - d, cy], [cx + d, cy], [cx, cy - d], [cx, cy + d]].map(([x, y]) => document.elementFromPoint(x, y)).filter((h) => !h || !(h === e || e.contains(h)));
+      if (miss.length) out.push(`${A.desc(e)} ${Math.round(r.width)}x${Math.round(r.height)}${miss[0] ? ` (edge hits ${A.desc(miss[0])})` : ''}`);
+    }
+    return { n, out };
+  };
+  // D3: the page title does not repeat the current crumb and starts on the rows' text edge.
+  A.pageFrame = () => {
+    const c = A.content();
+    if (!c || !A.visible(c)) return null;
+    const head = A.all('header').find((h) => A.visible(h) && !h.closest('[data-shell~="panel"], [data-shell~="nav"]') && !c.contains(h));
+    const leafs = (sel) => (head ? [...head.querySelectorAll(sel)].filter((x) => A.visible(x) && x.textContent.trim() && !x.closest('[aria-hidden="true"]')) : []);
+    const cur = leafs('[aria-current="page"], [aria-current="location"]')[0] || leafs('h1, h2, [role="heading"]')[0] || leafs('nav li, ol li').pop();
+    const h1 = [...c.querySelectorAll('h1, h2, [role="heading"]')].find((x) => A.visible(x) && x.getBoundingClientRect().top < c.getBoundingClientRect().top + 200);
+    const t = h1 && A.firstText(h1);
+    // Content left edges align to their headline: the first text or icon of the block after the title.
+    let next = h1;
+    while (next && !next.nextElementSibling && next.parentElement !== c) next = next.parentElement;
+    next = next && next.nextElementSibling;
+    while (next && !A.visible(next)) next = next.nextElementSibling;
+    let first = null;
+    if (next) for (const x of [next, ...next.querySelectorAll('*')]) {
+      if (!A.visible(x)) continue;
+      const media = x.tagName === 'svg' || x.tagName === 'IMG';
+      if (!media && ![...x.childNodes].some((k) => k.nodeType === 3 && k.textContent.trim())) continue;
+      const ft = media ? { left: x.getBoundingClientRect().left } : A.firstText(x);
+      if (ft) { first = { left: ft.left, desc: A.desc(x) }; break; }
+    }
+    return { crumb: cur ? cur.textContent.trim().replace(/\s+/g, ' ') : null, title: h1 ? h1.textContent.trim().replace(/\s+/g, ' ') : null, titleLeft: t ? t.left : null, row: first };
   };
 
   // ---- L4
@@ -1043,6 +1123,10 @@ async function checkL2(env) {
       const bs = hs.map((h) => h.b);
       if (Math.max(...bs) - Math.min(...bs) > TOL) out.push(F(`pane header bottoms differ by ${px(Math.max(...bs) - Math.min(...bs))}: ${hs.map((h) => `${h.region} ${h.desc} at ${px(h.b)}`).join(', ')}`));
       else out.push(P(`${hs.length} pane header bottoms aligned at ${px(bs[0])}`));
+      // Adjacent pane headers share the text baseline too, not only the divider.
+      const tb = hs.filter((h) => h.base);
+      const ys = tb.map((h) => h.base.y);
+      if (tb.length > 1 && Math.max(...ys) - Math.min(...ys) > TOL) out.push(F(`pane header text baselines differ by ${px(Math.max(...ys) - Math.min(...ys))}: ${tb.map((h) => `"${h.base.text}" in ${h.region} at ${px(h.base.y)}`).join(', ')}`));
     }
     // A hover fill replaces the hairlines it touches (above, below, under a group header, after the last row).
     await setState(env, page, { panel: false });
@@ -1078,6 +1162,7 @@ async function checkL3(env) {
     await cdp.send('CSS.enable');
     let any = false;
     const seen = new Map();
+    const labelCuts = new Map();
     for (const [stateName, collapsed] of [['sidebar open', false], ['collapsed', true], ['drawer open', null]]) {
       if (collapsed === null) {
         // narrow widths: the nav lives in a drawer, open it with the toggle
@@ -1089,6 +1174,7 @@ async function checkL3(env) {
         const ok = await setState(env, page, { collapsed });
         if (!ok) { out.push(S(`${stateName}: state not reachable`)); continue; }
       }
+      for (const cut of await ev(page, () => window.__aa.labelCuts())) labelCuts.set(cut, (labelCuts.get(cut) || []).concat(stateName));
       const targets = await ev(page, () => window.__aa.clipTargets());
       if (!targets.length) { if (collapsed !== null && !any) continue; out.push(S(`${stateName}: no visible data-shell="nav-item"`)); continue; }
       any = true;
@@ -1134,7 +1220,8 @@ async function checkL3(env) {
       const [who, part, anc] = key.split('|');
       out.push(F(`${who} ${part} cut by ${anc} by ${px(g.cut)} (${g.modes.join(', ')}; ${g.states.join(', ')})`));
     }
-    if (any && !out.some((o) => o.status === 'fail')) out.push(P('first, last and current nav items unclipped in hover, focus-visible, pressed'));
+    if (labelCuts.size) out.push(F(`labels cut without an ellipsis (truncate every nav and drawer label): ${listMore([...labelCuts].map(([k, v]) => `${k} (${[...new Set(v)].join(', ')})`))}`));
+    if (any && !out.some((o) => o.status === 'fail')) out.push(P('first, last and current nav items unclipped in hover, focus-visible, pressed; labels truncate'));
   } finally { await close(); }
   return out;
 }
@@ -1444,7 +1531,16 @@ async function checkL8(env) {
       if (s2 !== s0) out.push(F(`${label} toggle: second click on ${p2.desc} did not restore the first state (outside-click close probably fires on the toggle and the click reopens it; exclude toggles from outside-click close)`));
     } finally { await close(); }
   }
-  if (!out.some((o) => o.status === 'fail')) out.push(P('landmarks, skip link, Esc and toggles behave'));
+  if (env.width < 560) {
+    const { page, close } = await env.open();
+    try {
+      await settle(page);
+      await page.mouse.move(env.width - 2, env.height - 2);
+      const t = await ev(page, (s) => window.__aa.touchTargets(s), 44);
+      if (t.out.length) out.push(F(`${t.out.length} of ${t.n} header and tab bar targets smaller than 44px: ${listMore(t.out)}`));
+    } finally { await close(); }
+  }
+  if (!out.some((o) => o.status === 'fail')) out.push(P(`landmarks, skip link, Esc and toggles behave${env.width < 560 ? ', 44px touch targets' : ''}`));
   return out;
 }
 
@@ -1486,6 +1582,22 @@ async function checkD1(env) {
     if (!n) out.push(S('no short text in a fixed box (initials, tiles, badges, key chips)'));
     else if (bad.length) out.push(F(`${bad.length} of ${n} glyph boxes not centred on their ink: ${listMore(bad)}`));
     else out.push(P(`${n} glyph boxes centred on their ink`));
+  } finally { await close(); }
+  return out;
+}
+
+// D3: the page title does not repeat the current crumb; it starts where the rows' content starts.
+async function checkD3(env) {
+  const out = [];
+  const { page, close } = await env.open();
+  try {
+    const f = await ev(page, () => window.__aa.pageFrame());
+    if (!f || !f.title) out.push(S('no page title in the content (h1, h2 or role heading near the top)'));
+    else {
+      if (f.crumb && f.crumb.toLowerCase() === f.title.toLowerCase()) out.push(F(`page title "${f.title}" repeats the current crumb in the header: the breadcrumb ends at the parent, or the page has no title`));
+      if (f.row && f.titleLeft !== null && Math.abs(f.row.left - f.titleLeft) > TOL) out.push(F(`page title starts at ${px(f.titleLeft)}, the content below it at ${px(f.row.left)} (${f.row.desc}): ${px(Math.abs(f.row.left - f.titleLeft))} off`));
+      if (!out.length) out.push(P(`page title "${f.title}" is not a crumb${f.row ? ' and shares the left edge of the content below it' : ''}`));
+    }
   } finally { await close(); }
   return out;
 }
@@ -1538,7 +1650,7 @@ async function checkD2(env) {
   return out;
 }
 
-const CHECKS = [['D1', checkD1], ['D2', checkD2], ['L1', checkL1], ['L2', checkL2], ['L3', checkL3], ['L4', checkL4], ['L5', checkL5], ['L6', checkL6], ['L7', checkL7], ['L8', checkL8]];
+const CHECKS = [['D1', checkD1], ['D2', checkD2], ['L1', checkL1], ['L2', checkL2], ['L3', checkL3], ['L4', checkL4], ['L5', checkL5], ['L6', checkL6], ['L7', checkL7], ['L8', checkL8], ['D3', checkD3]];
 
 // ---------------------------------------------------------------- main
 

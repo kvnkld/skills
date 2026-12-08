@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Shell fixture: broken</title>
 <!--
-  Audit self-test fixture. Same markup as clean.html with ten seeded defects:
+  Audit self-test fixture. Same markup as clean.html with fourteen seeded defects:
   (a) DEFECT A: group bodies clip with overflow hidden and no inner bleed, so the active pill shadow and focus rings are cut
   (b) DEFECT B: open rows pad the icon 10px, the collapsed rail centers it, so icons drift 2px on collapse
   (c) DEFECT C: 1px dividers in two colors, nav header 52px tall vs 48px pane headers
@@ -16,6 +16,10 @@
   (h) DEFECT H: the avatar initials sit on the line box, 1.5px above the ink centre
   (i) DEFECT I: nav items are current by prefix, so Projects and Archive are current together
   (j) DEFECT J: crossing the drawer breakpoint jumps the content while the sidebar slides out
+  (k) DEFECT K: the panel title sits 3px below the main header title, although both header lines meet
+  (l) DEFECT L: a long nav label is clipped by its row without an ellipsis
+  (m) DEFECT M: the page title repeats the current crumb and starts 8px right of the rows
+  (n) DEFECT N: 32px header buttons on a phone, below the 44px touch target
 -->
 <style>
   :root {
@@ -73,6 +77,7 @@
   .top h1 { flex: 1; min-width: 0; margin: 0; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .content { flex: 1; min-height: 0; min-width: 480px; /* DEFECT F */ overflow-y: auto; padding: 24px; }
   .content:focus { outline: none; }
+  .page-title { margin: 0 0 8px; font-size: 20px; font-weight: 600; } /* DEFECT M */
   .row { display: flex; justify-content: space-between; gap: 16px; padding: 12px 0; }
   .row + .row { box-shadow: inset 0 var(--line-w) 0 var(--line); }
   .row { padding: 12px 8px; border-radius: 8px; }
@@ -84,7 +89,7 @@
   /* Panel: push at wide widths, overlay below the push threshold */
   .panel { flex: none; width: 0; overflow: hidden; visibility: hidden; background: var(--surface); }
   .panel-inner { width: var(--panel-w); height: 100%; display: flex; flex-direction: column; border-left: var(--line-w) solid var(--line); }
-  .panel-head { flex: none; height: var(--header-h); display: flex; align-items: center; justify-content: space-between; padding: 0 8px 0 16px; border-bottom: var(--line-w) solid var(--line); font-weight: 600; }
+  .panel-head { flex: none; height: var(--header-h); display: flex; align-items: center; justify-content: space-between; padding: 6px 8px 0 16px; border-bottom: var(--line-w) solid var(--line); font-weight: 600; } /* DEFECT K */
   .panel-body { flex: 1; min-height: 0; overflow-y: auto; padding: 16px; }
   .field { display: flex; justify-content: space-between; padding: 6px 0; }
   .shell[data-panel="open"] .panel { width: var(--panel-w); visibility: visible; }
@@ -149,7 +154,7 @@
       <div class="group">
         <div class="group-label">Teams</div>
         <div class="group-body">
-          <a class="nav-item" data-shell="nav-item" href="#design"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M3 13l2-5 5-5 3 3-5 5z"/></svg></span><span class="label">Design</span></a>
+          <a class="nav-item" data-shell="nav-item" href="#design"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M3 13l2-5 5-5 3 3-5 5z"/></svg></span><span class="label">Design system and brand guidelines</span></a>
           <a class="nav-item" data-shell="nav-item" href="#engineering"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><path d="M6 4L2.5 8 6 12M10 4l3.5 4-3.5 4"/></svg></span><span class="label">Engineering</span></a>
           <a class="nav-item" data-shell="nav-item" href="#projects/archive"><span class="ico" data-shell="icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.25"><rect x="2.5" y="3" width="11" height="3" rx="1"/><path d="M3.5 6v6.5h9V6M6.5 8.5h3"/></svg></span><span class="label">Archive</span></a>
         </div>
@@ -191,7 +196,7 @@
 (function () {
   var root = document.querySelector('[data-shell~="root"]');
   var content = root.querySelector('.content');
-  var html = '';
+  var html = '<h1 class="page-title">Projects</h1>'; /* DEFECT M */
   for (var i = 1; i <= 40; i++) html += '<div class="row"><span>Project ' + i + '</span><span class="muted">' + (i % 7 + 1) + (i % 7 ? ' open issues' : ' open issue') + '</span></div>';
   content.innerHTML = html;
 

@@ -39,9 +39,24 @@ node <skill-dir>/scripts/audit.mjs http://localhost:3000/app --widths 1440,1024,
 - If the host overrides defaults, say so: `--expect line-width=1,push-threshold=1200`.
 - `--shots <dir>` saves the screenshots it took.
 - Fix every FAIL. A SKIP usually means the contract is incomplete: add the missing role rather than ignoring it. Exception: L1 and rail SKIPs at widths where the nav is a drawer or tab bar are expected; note them in SHELL-CHECK.md. Never make a FAIL pass by hiding the element.
-- The audit does not cover tab bars, docks, safe areas or the kit's `mobile` archetype at desktop widths (it renders as a phone preview); verify those from the 390 screenshots.
-- Besides the eight laws it runs two detail checks: D1 (letters in boxes centred on their ink) and D2 (one current item per navigation, after clicking every nav item). L2 also hovers list rows and checks that no hairline stays on a fill's edge; L5 also resizes across the ladder in small steps and checks that each crossing is one move.
+- The audit covers tab bars only for their 44px targets. It does not cover docks, safe areas or the kit's `mobile` archetype at desktop widths (it renders as a phone preview, so L6 fails there by design); verify those from the 390 screenshots.
+- Besides the eight laws it runs three detail checks: D1 (letters in boxes centred on their ink), D2 (one current item per navigation, after clicking every nav item) and D3 (the page title does not repeat the current crumb and starts on the left edge of the content below it). L2 also compares the text baselines of adjacent pane headers and hovers list rows to check that no hairline stays on a fill's edge; L3 also flags nav and panel labels cut without an ellipsis; L5 also resizes across the ladder in small steps and checks that each crossing is one move; L8 also probes a 44px square around every header and tab bar control at phone widths.
 - The audit measures invariants. It cannot judge taste, copy or hierarchy; the screenshots and the reviewer do that.
+
+## The Figma audit
+
+When the shell lives in a Figma file, run `scripts/figma-audit.js` through `use_figma` instead (set `PAGE` first, or pack it with `node scripts/figma-pack.mjs scripts/figma-audit.js --page <name>`). Same laws, same `PASS / FAIL / SKIP` lines plus `NOTE` lines for toggles left unwired on purpose, measured on the frames, components, variables and prototype of the file. The role contract and what it checks are in `references/figma.md` and `scripts/README.md`. Then screenshot every root frame and look at each one: at most 5 images per `use_figma` call (more are dropped without a warning), 2x crops through a temporary slice (`figma.md`, Verification).
+
+Figma frames: exactly what `figma/04-screens.js` builds, one section per width.
+
+| Width | Frames |
+|---|---|
+| 1440 | Expanded; Collapsed (a rail item focused, its tooltip); Panel open (Inspector open in the inspector archetype); the same / Dark; Menu open (workspace menu); Settings (navigation swap) |
+| 1024 | Expanded; Panel overlay (Inspector overlay) |
+| 768 | Rail; Drawer open |
+| 390 | Tab bar; Drawer open; Detail (full screen with Back, tab bar kept) |
+
+2x crops: the sidebar top and the rail, the header line where it meets the panel (divider and baseline), the drawer footer at 390, every glyph box, every overlay. Frames you add (a 1024 collapsed state, a 768 panel) join the matrix and replace the matching `unwired` notes.
 
 ## Screenshot matrix
 
@@ -85,6 +100,8 @@ Overrides passed to the audit: <none | line-width=1, ...>
 
 Give a fresh subagent the screenshots, the audit output, the original request and this brief. Do not give it your reasoning.
 
-> You review an app shell. Judge only what you see in the screenshots and the audit output. For each of the eight laws (fixed anchors, one line, nothing clipped, one scroll owner, quiet motion, content owns the width, chrome never leaks, reachable), say pass or fail with the evidence. Then look for: rows or icons off the axis, unequal insets around marks and chips, non-concentric radii, dividers that miss each other, labels that wrap or are not real product words, variant names in the UI, panels covering content where there is room, empty or cramped states, anything that looks like a template. Return findings as blocker, should fix or nice to have, each with the screenshot, the location and the fix. Do not edit code.
+> You review an app shell against the app-shells skill at `<skill-dir>`. Read `SKILL.md` (the laws and the faults list), then `references/geometry.md`, `content.md`, `collapse.md`, `archetypes.md` and, for a Figma file, `figma.md`. Judge the screenshots and the audit output against those files, not against your own taste or other products. The fixed numbers, unless a host design system overrides them: sidebar 244px, rail 48px, icon axis at x = 24, nav rows 30px, workspace and user rows 32px, pane headers 48px, line 0.5px, control radius 8 (menu 12, dialog 14), page padding 40px desktop and 16px phone, content at least 480px, right panel clamp(320px, 30%, 420px) pushing from about 1100px and overlaying below, inspector 360px, drawer 244px from 560 to 719px and min(320px, 100vw - 56px) below 560px (320px on a 390 phone), tab bar 56px plus the safe area, touch targets 44px.
+>
+> For each of the eight laws (fixed anchors, one line, nothing clipped, one scroll owner, quiet motion, content owns the width, chrome never leaks, reachable) and the details D1 to D3, say pass or fail with the evidence. Then look for: rows or icons off the axis, unequal insets around marks and chips, non-concentric radii, dividers or header baselines that miss each other, labels that wrap, overflow or are not real product words, a page title that repeats a crumb, variant names in the UI, panels covering content where there is room, empty or cramped states, anything that looks like a template. When you think a rule of the skill is wrong (for example, that a drawer should be 280px), do not prescribe a new value: report it as a conflict, quote the rule and its file, and give your evidence. Return findings as blocker, should fix, nice to have or conflict with the skill, each with the screenshot, the location and the fix. Do not edit code or files.
 
 Implement the findings, re-run the audit, update SHELL-CHECK.md.

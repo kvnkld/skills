@@ -309,7 +309,9 @@
       activateView(view, dir);
       markCurrent();
       var label = labelFor(id, view);
-      if (!o.keepCrumbs) crumbs.set([{ id: id, label: label }], { swap: !o.initial });
+      // Settings pages sit under a "Settings" parent crumb, so a titled page can end the trail there.
+      var trail = toSettings ? [{ id: "settings", label: "Settings" }, { id: id, label: label }] : [{ id: id, label: label }];
+      if (!o.keepCrumbs) crumbs.set(trail, { swap: !o.initial });
       positionPill();
       if (has("data-drawer") && o.source) setDrawer(false);
       if (prev !== id || o.initial) {

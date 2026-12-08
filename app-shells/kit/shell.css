@@ -113,6 +113,8 @@
   --shell-radius: 8px;
   --shell-radius-sm: 5px;
   --shell-radius-mark: 6px;
+  --shell-radius-tile: 4px;    /* 14px tiles and small key chips */
+  --shell-touch-target: 44px;  /* phone header buttons and tabs */
   --shell-radius-menu: 12px;   /* 8 item radius + 4 padding */
   --shell-radius-dialog: 14px;
   --shell-frame-radius: 0px;
@@ -124,6 +126,8 @@
      insets in the 48px rail). Marks and avatars are 32px squares at 8. */
   --shell-nav-w: 244px;
   --shell-rail-w: 48px;
+  --shell-drawer-phone-w: 320px; /* phone drawer cap, always leaves a 56px strip of the page */
+  --shell-drawer-gap: 56px;
   --shell-context-w: 220px;
   --shell-row-h: 30px;
   --shell-mark-row-h: 32px;
@@ -785,7 +789,7 @@
   width: 14px;
   height: 14px;
   margin: 0 1px;
-  border-radius: 4px;
+  border-radius: var(--shell-radius-tile);
   background: var(--shl-tile, #1a1a1a);
   color: #ffffff;
   /* 8.25px Inter has a 6px cap height: 4px of ink clearance on both sides
@@ -793,6 +797,15 @@
   font-size: 8.25px;
   font-weight: var(--shell-weight-strong);
   line-height: 1;
+}
+
+/* Labels that do not fit end in an ellipsis wherever the nav is open (the
+   sidebar, the drawer on a small phone). In the rail they stay
+   clipped, so nothing flickers while they fade. */
+.shl:not([data-collapsed]) .shl-label,
+.shl[data-drawer] .shl-label,
+.shl-user-lines > span {
+  text-overflow: ellipsis;
 }
 
 /* Glyphs in boxes (tiles, avatars, key chips, count badges) are centred on
@@ -939,7 +952,8 @@
 .shl-ws {
   display: flex;
   align-items: center;
-  gap: 8px;
+  /* 4px: the name starts on the nav label axis (8 + 4 + 24 + 4 = 40). */
+  gap: 4px;
   width: 100%;
   height: var(--shell-mark-row-h);
   padding: 0 4px;
@@ -1016,7 +1030,7 @@
 .shl-user {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 4px;
   width: 100%;
   height: var(--shell-mark-row-h);
   padding: 0 4px;
@@ -1029,7 +1043,11 @@
 .shl-user-lines {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   line-height: 1.2;
+}
+.shl-user-lines > span {
+  overflow: hidden;
 }
 .shl-user-lines > span:first-child {
   color: var(--shell-chrome-ink);
@@ -1224,6 +1242,12 @@
   display: flex;
   align-items: center;
   min-width: 0;
+}
+/* A page that shows its own title ends the trail at the parent, so the
+   title never appears twice (content.md). On phones the current crumb is the
+   header title and the page hides its own (see the phone ladder). */
+.shl-crumbs[data-titled] li:last-child {
+  display: none;
 }
 .shl-crumb {
   display: flex;
@@ -1571,7 +1595,11 @@
   align-items: center;
   gap: 4px;
   height: calc(var(--shell-gutter) + var(--shell-header-h) - var(--shl-panel-inset));
-  padding: 0 10px 0 16px;
+  /* The panel starts lower than the main header by its inset minus the
+     gutter; the same amount at the bottom puts the title and the close
+     button on the main header's centre line, so both titles share a
+     baseline, not only the divider. */
+  padding: 0 10px calc(var(--shl-panel-inset) - var(--shell-gutter)) 16px;
   font-size: var(--shell-text-nav);
   font-weight: var(--shell-weight-medium);
 }
@@ -1597,13 +1625,17 @@
   align-items: center;
 }
 .shl[data-archetype="top-nav"] .shl-panel-head > .shl-panel-title {
+  /* Same baseline as the header's first row (see .shl-panel-head). */
+  padding-bottom: calc(var(--shl-panel-inset) - var(--shell-gutter));
+}
+.shl[data-archetype="top-nav"] .shl-panel-head > .shl-panel-title {
   flex: 1 1 0;
   padding-left: 16px;
 }
 .shl[data-archetype="top-nav"] .shl-panel-head > .shl-icon-btn {
   display: grid;
   height: 28px;
-  margin: calc((var(--shell-header-h) - var(--shl-panel-inset) - 28px) / 2) 10px 0 0;
+  margin: calc((var(--shell-header-h) - 28px) / 2 - var(--shl-panel-inset) + var(--shell-gutter)) 10px 0 0;
 }
 .shl[data-archetype="top-nav"] .shl-panel-tabs {
   display: flex;
@@ -1740,7 +1772,7 @@
   min-width: 16px;
   height: 16px;
   padding: 0 3px;
-  border-radius: 4px;
+  border-radius: var(--shell-radius-tile);
   background: var(--shell-tip-kbd);
   color: inherit;
   box-shadow: none;
@@ -1800,17 +1832,23 @@
   color: var(--shell-ink-muted);
 }
 .shl-menu-item .shl-mark {
+  /* The switcher's mark, scaled: same art, same colors. */
   width: 20px;
   height: 20px;
-  border-radius: 5px;
-  background: var(--shell-accent);
-  color: var(--shell-accent-ink);
+  border-radius: var(--shell-radius-sm);
   font-size: 10px;
   font-weight: var(--shell-weight-strong);
+}
+.shl-menu-item .shl-mark > svg {
+  width: 12px;
+  height: 12px;
 }
 .shl-menu-item .shl-check {
   margin-left: auto;
   color: var(--shell-ink);
+}
+.shl-menu-item .shl-check[hidden] {
+  display: none;
 }
 .shl-menu-item:is(:hover, :focus-visible) {
   background: var(--shell-surface-2);
@@ -2073,25 +2111,26 @@
   /* Open geometry: set while the drawer is open and while it slides out. */
   .shl:is([data-drawer], [data-drawer-geo]) .shl-app {
     --shl-rail: 0;
-    /* About 164px on a phone and about 244px at the top of this step: an 80px span, not a collapse to a sliver. */
-    --shl-box-w: clamp(164px, calc(24cqw + 70px), var(--shell-nav-w));
+    /* The sidebar width from 560 to 719px. Phones get their own width below. */
+    --shl-box-w: var(--shell-nav-w);
   }
   .shl[data-archetype="top-nav"] .shl-app {
     --shl-side-open: var(--shell-nav-w);
     --shl-box-w: var(--shell-nav-w);
   }
   .shl[data-archetype="top-nav"]:is([data-drawer], [data-drawer-geo]) .shl-app {
-    --shl-box-w: clamp(164px, calc(24cqw + 70px), var(--shell-nav-w));
+    --shl-box-w: var(--shell-nav-w);
   }
   .shl[data-archetype="top-nav"] .shl-panel-head {
     flex-wrap: nowrap;
     height: calc(var(--shell-gutter) + var(--shell-header-h) - var(--shl-panel-inset));
-    padding: 0 10px 0 16px;
+    padding: 0 10px calc(var(--shl-panel-inset) - var(--shell-gutter)) 16px;
   }
   .shl[data-archetype="top-nav"] .shl-panel-head > :is(.shl-panel-title, .shl-icon-btn) {
     height: auto;
     margin: 0;
     padding-left: 0;
+    padding-bottom: 0;
   }
   .shl[data-archetype="top-nav"] .shl-panel-head > .shl-icon-btn {
     height: 28px;
@@ -2180,6 +2219,16 @@
   .shl[data-drawer] .shl-app {
     --shl-level: phone;
   }
+  /* Phone drawer: as wide as labels need, up to 320px, and always 56px of
+     the page left beside it so the scrim reads as "tap to close". The whole
+     drawer (two-tier rail plus list) fits that width. */
+  .shl:is([data-drawer], [data-drawer-geo]) .shl-app,
+  .shl[data-archetype="top-nav"]:is([data-drawer], [data-drawer-geo]) .shl-app {
+    --shl-box-w: min(var(--shell-drawer-phone-w) - var(--shl-box-x), 100cqw - var(--shell-drawer-gap) - var(--shl-box-x));
+  }
+  .shl[data-archetype="two-tier"]:is([data-drawer], [data-drawer-geo]) .shl-view {
+    width: var(--shl-box-w);
+  }
   .shl-tabbar {
     display: grid;
   }
@@ -2189,8 +2238,39 @@
   .shl[data-page] .shl-header {
     padding-top: env(safe-area-inset-top, 0px);
   }
+  /* Touch: header buttons are 44px targets with no gap between them; the
+     16px icon keeps its place on the 16px page edge (2 + 14 = 16). */
+  .shl-header-row {
+    gap: 0;
+    padding: 0 2px;
+  }
+  .shl-header-row .shl-icon-btn {
+    width: var(--shell-touch-target);
+    height: var(--shell-touch-target);
+  }
+  /* The panel is a sheet over the header here: a full 48px head (no baseline
+     offset to share) and a 44px close target, grown to the left so the icon
+     keeps its place. */
+  .shl[data-archetype] .shl-panel-head {
+    height: var(--shell-header-h);
+    padding-bottom: 0;
+  }
+  .shl[data-archetype] .shl-panel-head > .shl-icon-btn {
+    width: var(--shell-touch-target);
+    height: var(--shell-touch-target);
+    margin: 0 -8px 0 -8px;
+  }
+  .shl-header-row .shl-crumb-item {
+    min-height: var(--shell-touch-target);
+    margin-left: 0;
+    padding-left: 0;
+    align-content: center;
+  }
   .shl-crumbs li:not(:last-child) {
     display: none;
+  }
+  .shl-crumbs[data-titled] li:last-child {
+    display: flex;
   }
   .shl-crumbs li:last-child .shl-crumb-sep {
     display: none;
