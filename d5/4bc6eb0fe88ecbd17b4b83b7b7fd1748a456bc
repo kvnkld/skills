@@ -1,0 +1,105 @@
+app-shells/references/figma.md
+  s_6ac74cc0525154::t_89b168ef6e6645 5,11-12,14,16-17,33-34,36,42-51,54,62-63,67-69,77-78,80-82,85-86,90,94-108,118-120,122-123,125,128,130,134,138-145,147-148,152,158-171,191-197,200,203-211,213-231
+  s_bab3280a5bbe1d::t_391ee26e2fe4ce 1-4,6-10,13,15,18-32,35,37-41,52-53,55-61,64-66,70-76,79,83-84,87-89,91-93,109-117,121,124,126-127,129,131-133,135-137,146,149-151,153-157,172-190,198-199,201-202,212
+app-shells/figma/04-screens.js
+  s_6ac74cc0525154::t_7f754830d87a2c 1-296
+  s_a88cf0cabd3841::t_39f27af890f2f1 297-309
+app-shells/scripts/figma-pack.mjs
+  s_6ac74cc0525154::t_bc1d3ec741ef31 1-78
+app-shells/figma/01-tokens.js
+  s_bab3280a5bbe1d::t_a5f6cf930aa54a 1-209
+  s_6ac74cc0525154::t_16126984f73fdb 210-229
+app-shells/figma/README.md
+  s_6ac74cc0525154::t_2a99403cd153bc 3-18
+  s_dd101ff155cc98::t_bcd56ca90e9b33 1-2
+app-shells/kit/shell.css
+  s_a88cf0cabd3841::t_07752242e45f3e 2228-2231,2246,2250,2257,2262,2268,2274
+  s_4d91e899de1d57::t_42ff003047c8d1 116-117,129-130,792,802-810,955-956,1033,1046,1049-1051,1246-1251,1598-1602,1627-1630,1638,1775,1835,1838,1842-1845,1850-1852,2114-2115,2122,2127,2133,2222-2227,2241-2245,2247-2249,2251-2256,2258-2261,2263-2267,2272-2273
+app-shells/scripts/figma-audit.js
+  s_bab3280a5bbe1d::t_744f021276f574 1-497
+  s_a88cf0cabd3841::t_9b7a28187b4f6b 498-638
+app-shells/README.md
+  s_6ac74cc0525154::t_745a6612e6bb4a 28-30,41-44
+app-shells/SKILL.md
+  s_a88cf0cabd3841::t_59b3e7d2cf4e78 3,12-15,40,45-46,51,70,84-85,123-130,156
+app-shells/figma/02-base.js
+  s_6ac74cc0525154::t_2aae4e31a8e814 1-233
+app-shells/figma/03-components.js
+  s_a88cf0cabd3841::t_676061a6ee7a2e 1-428
+app-shells/kit/index.html
+  s_6ac74cc0525154::t_1fd40514c56204 383-388,554,556,1250,1257,1682-1684,1772-1773
+app-shells/kit/shell.js
+  s_6ac74cc0525154::t_132c4593088a26 312-314
+app-shells/references/archetypes.md
+  s_6ac74cc0525154::t_bcfd5f53695a22 107,109-110
+app-shells/references/collapse.md
+  s_a88cf0cabd3841::t_760c983ae89799 28
+app-shells/references/content.md
+  s_6ac74cc0525154::t_3f3dd759f29284 9,23-25
+app-shells/references/geometry.md
+  s_a88cf0cabd3841::t_38358872785e30 20,22,26,46,110
+app-shells/references/navigation.md
+  s_6ac74cc0525154::t_97a8508a8e69a8 26,37,45
+app-shells/references/tokens.md
+  s_a88cf0cabd3841::t_e2271fc86f34ed 11,21,51
+app-shells/references/verify.md
+  s_a88cf0cabd3841::t_1879541718bc42 42-43,46-60,103-105
+app-shells/scripts/README.md
+  s_a88cf0cabd3841::t_21ad769df46877 99,101-102,107,125,139-142,159-203
+app-shells/scripts/audit.mjs
+  s_6ac74cc0525154::t_517e6bbc69a68c 31,585-664,1126-1129,1165,1177,1223-1224,1534-1543,1589-1604,1653
+app-shells/scripts/fixtures/broken.html
+  s_6ac74cc0525154::t_05980b47713e19 8,19-22,80,92,157,199
+app-shells/scripts/fixtures/clean.html
+  s_6ac74cc0525154::t_385593f8fcb639 8,19-22,77,80-81,118-119,165,207
+app-shells/scripts/selftest.mjs
+  s_6ac74cc0525154::t_a757134d5f1bcd 2,38-42,56
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.5",
+  "base_commit_sha": "d54bc6eb0fe88ecbd17b4b83b7b7fd1748a456bc",
+  "prompts": {},
+  "sessions": {
+    "s_4d91e899de1d57": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "e9f8ee1e-c318-4b70-bba8-0f62df11240b",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <hi@kevn.co>"
+    },
+    "s_6ac74cc0525154": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "993a7262-b04c-45a6-8ed2-76a4c68e8899",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <hi@kevn.co>"
+    },
+    "s_a88cf0cabd3841": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "1ceb53e7-0ce2-4e77-a17d-72f91c3707a2",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <hi@kevn.co>"
+    },
+    "s_bab3280a5bbe1d": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "03a2f62a-2d8a-4673-a605-a171dcfc08b8",
+        "model": "unknown"
+      },
+      "human_author": "Kevin <hi@kevn.co>"
+    },
+    "s_dd101ff155cc98": {
+      "agent_id": {
+        "tool": "claude",
+        "id": "306f2aba-45c6-4aab-9d67-689bebaa0cce",
+        "model": "claude-opus-5-5"
+      },
+      "human_author": "Kevin <hi@kevn.co>"
+    }
+  }
+}
